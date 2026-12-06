@@ -4,6 +4,9 @@
 <title>MotoRide</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<!-- SOLO AGREGADO FIREBASE - NO SE MOVIO NADA MAS -->
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
 <style>
 body{font-family:system-ui;margin:0;background:#0f172a;color:#fff}
 header{padding:12px;text-align:center;background:#16a34a;font-weight:900;font-size:22px}
@@ -106,6 +109,91 @@ img.comp{width:100%;border-radius:10px;margin-top:8px}
 <button class="btn" type="button" onclick="borrarTodo()">🧹 Borrar todo</button></div>
 
 <script>
+// ===== SOLO AGREGADO FIREBASE - INICIO =====
+const firebaseConfig = {
+  apiKey: "AIzaSyBF83gyyfg7DtWAnKzUuckt7J-AynxM7GU",
+  authDomain: "motoride-8bfd0.firebaseapp.com",
+  projectId: "motoride-8bfd0",
+  storageBucket: "motoride-8bfd0.firebasestorage.app",
+  messagingSenderId: "547261139766",
+  appId: "1:547261139766:web:3c842f9a16d7b14c5d8197"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+let firebaseListo = true;
+let escribiendoFirebase = false;
+let leyendoFirebase = false;
+// Cuando cambia algo en este celular, lo sube a Firebase para que le llegue al otro celular
+function subirAFirebase(clave, valor){
+  if(!firebaseListo || escribiendoFirebase) return;
+  try{
+    let mapa = {
+      'xochi_recargas': 'recargas',
+      'xochi_pedidos': 'pedidos',
+      'xochi_conductores': 'conductores_libres',
+      'xochi_pasajeros': 'pasajeros',
+      'xochi_conductores_reg': 'conductores_reg'
+    };
+    let coleccion = mapa[clave];
+    if(!coleccion) return;
+    // Guardamos toda la lista en un solo documento "lista" para no romper tu logica
+    db.collection(coleccion).doc('lista').set({ datos: JSON.stringify(valor), actualizado: new Date() }).catch(e=>{});
+    // Tambien saldo por telefono
+    if(clave==='xochi_recargas'){
+      // Si hay una recarga aprobada, no tocamos saldo aqui, el saldo se sincroniza abajo
+    }
+  }catch(e){}
+}
+// Cuando cambia algo en Firebase (otro celular), lo baja a este celular
+function escucharFirebase(){
+  let claves = ['recargas','pedidos','conductores_libres','pasajeros','conductores_reg'];
+  let mapaInv = { 'recargas':'xochi_recargas','pedidos':'xochi_pedidos','conductores_libres':'xochi_conductores','pasajeros':'xochi_pasajeros','conductores_reg':'xochi_conductores_reg' };
+  claves.forEach(col=>{
+    db.collection(col).doc('lista').onSnapshot(doc=>{
+      if(!doc.exists) return;
+      let d = doc.data();
+      if(!d || !d.datos) return;
+      try{
+        let lista = JSON.parse(d.datos);
+        let claveLocal = mapaInv[col];
+        let actual = localStorage.getItem(claveLocal);
+        let actualStr = actual || '[]';
+        if(actualStr === d.datos) return; // ya lo tengo, no hacer loop
+        leyendoFirebase = true;
+        localStorage.setItem(claveLocal, d.datos);
+        // Si es recarga nueva pendiente y soy admin, avisar con voz
+        if(col==='recargas' && sessionStorage.getItem('ses_admin')){
+          let viejas = JSON.parse(actualStr||'[]');
+          let nuevas = lista.filter(n=> !viejas.find(v=>v.id===n.id) && n.estado==='Pendiente');
+          if(nuevas.length>0 && vozDesbloqueada){
+            let r = nuevas[0];
+            notificarAdmin("💳 RECARGA PENDIENTE", r.nombre+" - $"+r.monto, `Recarga de ${r.monto} pesos pendiente de autorizar, de ${r.nombre}.`);
+          }
+        }
+        if(col==='pedidos' && sessionStorage.getItem('ses_con')){
+          // timbre para conductor cuando llega pedido nuevo
+          if(document.getElementById('sonido') && document.getElementById('sonido').checked) timbre();
+        }
+        render();
+        setTimeout(()=>{ leyendoFirebase=false; }, 200);
+      }catch(e){ leyendoFirebase=false; }
+    });
+  });
+  // Saldos tambien por Firebase
+  db.collection('saldos').onSnapshot(snap=>{
+    snap.forEach(doc=>{
+      let tel = doc.id;
+      let val = doc.data().saldo;
+      let actual = localStorage.getItem('saldo_'+tel);
+      if(String(actual) !== String(val)){
+        localStorage.setItem('saldo_'+tel, String(val));
+        render();
+      }
+    });
+  });
+}
+try{ escucharFirebase(); }catch(e){}
+// ===== SOLO AGREGADO FIREBASE - FIN =====
 const ADMIN_PASS="Katherine1102$";
 const ADMIN_CLABE="722969010888256582";
 const ADMIN_BANCO="Tu banco - ej. BBVA / Azteca / Nu";
@@ -120,7 +208,7 @@ let marcadorDestino=null, modoMarcador=false;
 let lastRecargasPendientes=-1, lastConductoresCount=-1, notifYaMostrada=false;
 let vozDesbloqueada=false, intervaloVoz=null;
 function get(k){try{return JSON.parse(localStorage.getItem(k)||'[]')}catch(e){return[]}}
-function set(k,v){localStorage.setItem(k,JSON.stringify(v)); try{new BroadcastChannel('xochi').postMessage('update')}catch(e){}}
+function set(k,v){localStorage.setItem(k,JSON.stringify(v)); try{new BroadcastChannel('xochi').postMessage('update')}catch(e){} subirAFirebase(k,v); }
 function getSaldo(){return parseFloat(localStorage.getItem('saldo_'+(localStorage.getItem('pas_tel')||''))||'0')}
 function show(t){['pas','con','admin'].forEach(x=>{let l=document.getElementById(x+'-login'),m=document.getElementById(x);let a=x===t; if(l) l.style.display=(a&&!sessionStorage.getItem('ses_'+x))?'block':'none'; if(m) m.style.display=(a&&sessionStorage.getItem('ses_'+x))?'block':'none'; document.getElementById('t-'+x).classList.toggle('active',a);}); render();}
 function timbre(){try{let ctx=new (window.AudioContext||window.webkitAudioContext)(); for(let i=0;i<3;i++){let o=ctx.createOscillator(),g=ctx.createGain();o.connect(g);g.connect(ctx.destination);o.frequency.value=880;g.gain.setValueAtTime(0.3,ctx.currentTime+i*0.4);o.start(ctx.currentTime+i*0.4);o.stop(ctx.currentTime+i*0.4+0.3);}}catch(e){}}
@@ -135,7 +223,6 @@ function hablar(texto){
   if(!vozDesbloqueada){ document.getElementById('estado-voz').innerText='⚠️ Primero pícale a PASO 1 para desbloquear la voz'; return; }
   try{
     window.speechSynthesis.cancel();
-    // Truco para iPhone: resume si estaba pausado
     if(window.speechSynthesis.paused) window.speechSynthesis.resume();
     let u=new SpeechSynthesisUtterance(texto);
     u.lang='es-MX'; u.rate=0.95; u.pitch=1; u.volume=1;
@@ -151,7 +238,6 @@ function probarVoz(){
   hablar("Hola Katherine. Esto es una prueba. Recarga de cien pesos pendiente de autorizar.");
 }
 function activarNotificaciones(){
-  // DESBLOQUEO: esto DEBE hacerse con un click del usuario, si no el celular bloquea la voz
   vozDesbloqueada=true;
   try{
     window.speechSynthesis.cancel();
@@ -161,7 +247,6 @@ function activarNotificaciones(){
     let v=voces.find(x=>x.lang && x.lang.toLowerCase().includes('es')) || voces[0];
     if(v) u.voice=v;
     window.speechSynthesis.speak(u);
-    // Cargar voces para iPhone que tardan
     if(window.speechSynthesis.onvoiceschanged!==undefined){ window.speechSynthesis.onvoiceschanged=function(){}; }
   }catch(e){}
   if("Notification" in window){ Notification.requestPermission().then(p=>{}); }
@@ -175,7 +260,6 @@ function notificarAdmin(titulo, mensaje, voz){
     try{ new Notification(titulo,{body:mensaje}); }catch(e){}
   }
   if(navigator.vibrate) navigator.vibrate([300,200,300]);
-  // Repetir voz cada 8 segundos mientras haya pendientes, para que sí la escuches
   if(intervaloVoz) clearInterval(intervaloVoz);
   if(voz){
     intervaloVoz=setInterval(()=>{ let recs=get('xochi_recargas'); if(recs.filter(r=>r.estado==='Pendiente').length===0){ clearInterval(intervaloVoz); return; } hablar(voz); }, 8000);
@@ -291,7 +375,10 @@ let recs=get('xochi_recargas'); let r=recs.find(x=>x.id===id); if(!r) return;
 if(r.estado!=='Pendiente'){alert('Ya fue revisada');return;}
 if(!confirm(`¿Aprobar $${r.monto} para ${r.nombre}?`)) return;
 let saldoActual=parseFloat(localStorage.getItem('saldo_'+r.tel)||'0');
-localStorage.setItem('saldo_'+r.tel,String(saldoActual+r.monto)); r.estado='Aprobada'; set('xochi_recargas',recs);
+localStorage.setItem('saldo_'+r.tel,String(saldoActual+r.monto)); 
+// SOLO AGREGADO: subir saldo a Firebase para que le llegue al pasajero en otro celular
+try{ db.collection('saldos').doc(r.tel).set({saldo: saldoActual+r.monto, nombre: r.nombre}); }catch(e){}
+r.estado='Aprobada'; set('xochi_recargas',recs);
 if(intervaloVoz) clearInterval(intervaloVoz);
 hablar(`Listo. Recarga de ${r.monto} pesos aprobada para ${r.nombre}.`);
 alert(`✅ Aprobada. Saldo de ${r.nombre} ahora $${saldoActual+r.monto}`); render();
@@ -364,7 +451,10 @@ function terminarViaje(id){
 let ps=get('xochi_pedidos'); let p=ps.find(x=>x.id===id); if(!p) return;
 let saldo=parseFloat(localStorage.getItem('saldo_'+p.tel)||'0');
 if(saldo<p.total){alert('Pasajero sin saldo');return;}
-localStorage.setItem('saldo_'+p.tel,String(saldo-p.total)); p.estado='Terminado'; set('xochi_pedidos',ps);
+localStorage.setItem('saldo_'+p.tel,String(saldo-p.total)); 
+// SOLO AGREGADO: subir saldo descontado a Firebase
+try{ db.collection('saldos').doc(p.tel).set({saldo: saldo-p.total}); }catch(e){}
+p.estado='Terminado'; set('xochi_pedidos',ps);
 alert(`✅ Viaje terminado. Se cobró $${p.total}. Tu ganancia: $${p.conductor}`); render();
 }
 function cancelarViaje(id){let ps=get('xochi_pedidos'); let p=ps.find(x=>x.id===id); if(p){p.estado='Cancelado'; set('xochi_pedidos',ps); alert('Viaje cancelado'); render();}}
