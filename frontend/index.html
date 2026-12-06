@@ -1,29 +1,122 @@
-<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>XochiMotoRide</title><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
-<style>body{font-family:sans-serif;background:#111;color:#fff;margin:0;padding:15px}h1{color:#FFD400;margin:5px 0}button{background:#FFD400;border:0;padding:14px;width:100%;font-size:17px;font-weight:bold;border-radius:10px;margin:8px 0}input{width:100%;padding:12px;margin:5px 0;border-radius:8px;border:0;box-sizing:border-box}.card{background:#222;padding:14px;border-radius:12px;margin:10px 0}#map{height:260px;border-radius:12px}.tab{display:flex;gap:8px}.tab button{background:#333;color:#fff}.tab button.act{background:#FFD400;color:#000}small{color:#aaa}</style>
-</head><body>
-<h1>🛵 XochiMotoRide</h1><small id="ubi">Buscando tu ubicación...</small>
-<div class="tab"><button id="t1" class="act" onclick="show('pas')">🚕 Pasajero</button><button id="t2" onclick="show('con')">🏍️ Conductor</button><button id="t3" onclick="show('adm')">👑 Admin</button></div>
-<div id="map"></div>
-<div id="pas" class="card"><h3>Pedir Moto</h3>
-<input id="pNombre" placeholder="Tu nombre">
-<input id="pDestino" placeholder="¿A dónde vas? ej: Embarcadero Nativitas">
-<button onclick="pedirViaje()">📍 PEDIR MOTOTAXI</button><p id="pMsg"></p><div id="lista"></div><button onclick="verLibres()">🔄 Ver motos libres</button></div>
-<div id="con" class="card" style="display:none"><h3>Soy Conductor</h3>
-<input id="dNombre" placeholder="Tu nombre"><input id="dMoto" placeholder="Tu moto">
-<button onclick="serConductor()">🟢 Ponerme Libre con mi GPS</button><p id="dMsg"></p></div>
-<div id="adm" class="card" style="display:none"><h3>Tu Ganancia</h3><div id="adminData">Cargando...</div><button onclick="verAdmin()">🔄 Actualizar Admin</button></div>
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>XochiMotoRide</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+body{font-family:system-ui;margin:0;background:#0f172a;color:#fff}
+header{padding:12px;text-align:center;background:#16a34a;font-weight:900;font-size:22px}
+.tabs{display:flex;gap:8px;padding:10px}
+.tabs button{flex:1;padding:12px;border:0;border-radius:12px;font-weight:800;background:#1e293b;color:#fff}
+.tabs button.active{background:#22c55e;color:#000}
+#map{height:320px;margin:0 10px;border-radius:14px}
+.card{background:#1e293b;margin:10px;padding:12px;border-radius:14px}
+input,select{width:100%;padding:12px;margin:6px 0;border-radius:10px;border:0;box-sizing:border-box;font-size:16px}
+.btn{width:100%;padding:14px;border:0;border-radius:12px;font-weight:900;font-size:17px;background:#22c55e;margin-top:8px}
+.btn2{background:#facc15}
+.small{font-size:13px;opacity:.8}
+.item{background:#0f172a;padding:10px;border-radius:10px;margin-top:8px}
+</style></head><body>
+<header>🛵 XochiMotoRide - Xochimilco</header>
+<div class="tabs">
+<button id="t-pas" class="active" type="button" onclick="show('pas')">Pasajero</button>
+<button id="t-con" type="button" onclick="show('con')">Conductor</button>
+<button id="t-admin" type="button" onclick="show('admin')">Admin</button>
+</div>
+<div id="map"></div>
+
+<div id="pas" class="card">
+<h3>🧍 Pasajero</h3>
+<input id="p-nombre" placeholder="Tu nombre">
+<input id="p-tel" placeholder="Tu teléfono">
+<input id="p-origen" placeholder="Origen - ej. Embarcadero Nativitas" value="Embarcadero Nativitas">
+<input id="p-destino" placeholder="Destino - ej. Mercado de Xochimilco">
+<button class="btn" type="button" onclick="pedir()">📍 PEDIR MOTOTAXI</button>
+<p class="small" id="p-msg">Llena todo y pide. No necesitas GPS.</p>
+<div id="p-mis-pedidos"></div>
+</div>
+
+<div id="con" class="card" style="display:none">
+<h3>🏍️ Conductor</h3>
+<input id="c-nombre" placeholder="Tu nombre">
+<input id="c-moto" placeholder="Tu moto - ej. Italika 150">
+<input id="c-placa" placeholder="Placa">
+<button class="btn btn2" type="button" onclick="toggleLibre()">🟢 PONERME LIBRE / OCUPADO</button>
+<p class="small" id="c-msg">Estado: Desconectado</p>
+<p class="small">Si no hay GPS, te pone en el centro de Xochimilco para que sí jale.</p>
+<div id="c-pedidos"></div>
+</div>
+
+<div id="admin" class="card" style="display:none">
+<h3>⚙️ Admin</h3>
+<p class="small">Conductores libres y pedidos activos</p>
+<div id="a-lista"></div>
+<button class="btn" type="button" onclick="borrarTodo()">🧹 Borrar todo</button>
+</div>
+
 <script>
-let API = 'https://xochimotoride.onrender.com/api';
-let miLat=19.262, miLng=-99.103, map, markers=[];
-function show(t){ ['pas','con','adm'].forEach(x=>document.getElementById(x).style.display=x===t?'block':'none'); ['t1','t2','t3'].forEach((x,i)=>document.getElementById(x).classList.toggle('act', ['pas','con','adm'][i]===t)); if(t==='adm') verAdmin(); }
-map=L.map('map').setView([19.262,-99.103],14); L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
-if(navigator.geolocation){ navigator.geolocation.getCurrentPosition(p=>{ miLat=p.coords.latitude; miLng=p.coords.longitude; map.setView([miLat,miLng],15); L.marker([miLat,miLng]).addTo(map).bindPopup('Tú estás aquí').openPopup(); document.getElementById('ubi').innerText='Tu ubicación: '+miLat.toFixed(4)+', '+miLng.toFixed(4); }); }
-async function serConductor(){ if(navigator.geolocation) navigator.geolocation.getCurrentPosition(async p=>{ miLat=p.coords.latitude; miLng=p.coords.longitude; await enviarDriver(); }); else await enviarDriver(); }
-async function enviarDriver(){ let r=await fetch(API+'/drivers',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nombre:document.getElementById('dNombre').value,moto:document.getElementById('dMoto').value,lat:miLat,lng:miLng})}); let j=await r.json(); document.getElementById('dMsg').innerText='Listo '+j.nombre+' ya estás libre ✅'; verLibres(); }
-async function pedirViaje(){ let r=await fetch(API+'/rides',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pasajero:document.getElementById('pNombre').value,lat:miLat,lng:miLng,destino:document.getElementById('pDestino').value})}); let j=await r.json(); if(j.error) document.getElementById('pMsg').innerText=j.error; else document.getElementById('pMsg').innerText='✅ Te asignaron a '+j.driver.nombre+' en '+j.driver.moto+' | Viaje '+j.km+'km | Precio $'+j.precio+' | Llega en ~'+Math.round(j.driver.lat?3:3)+' min'; verLibres(); }
-async function verLibres(){ let r=await fetch(API+'/drivers'); let j=await r.json(); markers.forEach(m=>map.removeLayer(m)); markers=[]; j.forEach(d=>{ let m=L.marker([d.lat,d.lng]).addTo(map).bindPopup('🛵 '+d.nombre+' - '+d.moto); markers.push(m); }); document.getElementById('lista').innerHTML=j.length?j.map(d=>'<p>🛵 '+d.nombre+' - '+d.moto+'</p>').join(''):'No hay libres ahorita'; }
-async function verAdmin(){ let r=await fetch(API+'/admin'); let j=await r.json(); document.getElementById('adminData').innerHTML='<h2>💰 Tu comisión: $'+j.tuComision+'</h2><p>Viajes totales: '+j.totalViajes+' | Ganancia total: $'+j.gananciaTotal+' | Conductores: '+j.conductores+'</p>'+j.viajes.map(v=>'<p>✅ '+v.pasajero+' → '+v.destino+' con '+v.driver.nombre+' $'+v.precio+' (tu parte $'+v.comision+')</p>').join(''); }
-verLibres();
+let map=L.map('map').setView([19.2619,-99.1033],14);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(map);
+let markers=[];
+function get(k){try{return JSON.parse(localStorage.getItem(k)||'[]')}catch(e){return[]}}
+function set(k,v){localStorage.setItem(k,JSON.stringify(v)); try{new BroadcastChannel('xochi').postMessage('update')}catch(e){}}
+function show(t){
+['pas','con','admin'].forEach(x=>document.getElementById(x).style.display=x===t?'block':'none');
+['pas','con','admin'].forEach(x=>document.getElementById('t-'+x).classList.toggle('active',x===t));
+render();
+}
+function pedir(){
+let n=document.getElementById('p-nombre').value.trim();
+let tel=document.getElementById('p-tel').value.trim();
+let o=document.getElementById('p-origen').value.trim();
+let d=document.getElementById('p-destino').value.trim();
+if(!n||!tel||!o||!d){alert('Falta llenar: nombre, teléfono, origen y destino');return;}
+let pedidos=get('xochi_pedidos');
+let p={id:Date.now(),nombre:n,tel:tel,origen:o,destino:d,estado:'Buscando conductor',fecha:new Date().toLocaleTimeString()};
+pedidos.unshift(p); set('xochi_pedidos',pedidos);
+document.getElementById('p-msg').innerText='✅ Pedido enviado! Estado: Buscando conductor';
+alert('✅ Pedido enviado! Un conductor libre te puede aceptar.');
+render();
+}
+let libre=false;
+function toggleLibre(){
+let n=document.getElementById('c-nombre').value.trim();
+let m=document.getElementById('c-moto').value.trim();
+let pl=document.getElementById('c-placa').value.trim();
+if(!n||!m){alert('Pon tu nombre y tu moto primero');return;}
+libre=!libre;
+let cons=get('xochi_conductores');
+if(libre){
+  cons=cons.filter(c=>c.nombre!==n);
+  cons.unshift({nombre:n,moto:m,placa:pl,lat:19.2619,lng:-99.1033,hora:new Date().toLocaleTimeString()});
+  document.getElementById('c-msg').innerText='Estado: 🟢 LIBRE - Ya te ven los pasajeros';
+  // Intentar GPS pero sin trabar si falla
+  if(navigator.geolocation){navigator.geolocation.getCurrentPosition(pos=>{let cs=get('xochi_conductores');let me=cs.find(c=>c.nombre===n);if(me){me.lat=pos.coords.latitude;me.lng=pos.coords.longitude;set('xochi_conductores',cs);render();}},()=>{}, {timeout:3000});}
+  alert('🟢 Ya estás LIBRE');
+}else{
+  cons=cons.filter(c=>c.nombre!==n);
+  document.getElementById('c-msg').innerText='Estado: 🔴 Desconectado';
+  alert('Te pusiste como Ocupado / Desconectado');
+}
+set('xochi_conductores',cons); render();
+}
+function aceptar(id){
+let pedidos=get('xochi_pedidos');let p=pedidos.find(x=>x.id===id);
+let n=document.getElementById('c-nombre').value.trim()||'Conductor';
+if(p){p.estado='Aceptado por '+n; set('xochi_pedidos',pedidos); alert('Aceptaste el viaje de '+p.nombre); render();}
+}
+function borrarTodo(){localStorage.removeItem('xochi_pedidos');localStorage.removeItem('xochi_conductores');render();alert('Borrado');}
+function render(){
+markers.forEach(m=>map.removeLayer(m)); markers=[];
+let pedidos=get('xochi_pedidos');let cons=get('xochi_conductores');
+document.getElementById('p-mis-pedidos').innerHTML='<h4>Tus pedidos</h4>'+(pedidos.length?pedidos.map(p=>`<div class="item">🧍 ${p.nombre} - ${p.origen} → ${p.destino}<br>📞 ${p.tel} - <b>${p.estado}</b></div>`).join(''):'<p class="small">Sin pedidos aún</p>');
+document.getElementById('c-pedidos').innerHTML='<h4>Pedidos para aceptar</h4>'+(pedidos.length?pedidos.map(p=>`<div class="item">🧍 ${p.nombre} - ${p.origen} → ${p.destino}<br><b>${p.estado}</b><br><button class="btn" type="button" onclick="aceptar(${p.id})">Aceptar viaje</button></div>`).join(''):'<p class="small">Sin pedidos</p>');
+document.getElementById('a-lista').innerHTML='<b>Conductores libres ('+cons.length+'):</b>'+cons.map(c=>`<div class="item">🟢 ${c.nombre} - ${c.moto} ${c.placa||''}</div>`).join('')+'<br><b>Pedidos ('+pedidos.length+'):</b>'+pedidos.map(p=>`<div class="item">${p.nombre} - ${p.destino} - ${p.estado}</div>`).join('');
+cons.forEach(c=>{let mk=L.marker([c.lat,c.lng]).addTo(map).bindPopup('🟢 '+c.nombre+' - '+c.moto);markers.push(mk);});
+}
+try{new BroadcastChannel('xochi').onmessage=()=>render()}catch(e){}
+window.addEventListener('storage',render);
+setInterval(render,3000);
+render();
 </script></body></html>
