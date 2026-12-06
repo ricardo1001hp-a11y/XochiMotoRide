@@ -1,91 +1,227 @@
 <!DOCTYPE html>
-<html lang="es">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MotoRide - Como Uber</title>
-<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+<html lang="es"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MotoRide</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <style>
-*{box-sizing:border-box;font-family:Arial,sans-serif}
-body{margin:0;background:#111;color:#fff;padding:15px}
-h1{text-align:center;color:#FFD600}
-.card{background:#222;padding:15px;border-radius:15px;margin:10px 0}
-button{width:100%;padding:14px;border:none;border-radius:12px;font-size:16px;font-weight:bold;margin:6px 0;cursor:pointer}
-.btn-yellow{background:#FFD600;color:#000}
-.btn-green{background:#00C853;color:#fff}
-.btn-blue{background:#2962FF;color:#fff}
-.btn-red{background:#D50000;color:#fff}
-input,select{width:100%;padding:12px;border-radius:10px;border:none;margin:6px 0;font-size:16px}
-#status{text-align:center;padding:10px;border-radius:10px;background:#333;margin:10px 0}
-.hidden{display:none}
-.pedido{background:#333;padding:12px;border-radius:12px;margin:8px 0;border-left:5px solid #FFD600}
-</style>
-</head>
-<body>
-<h1>🏍️ MotoRide</h1>
-<div id="status">☁️ Conectando...</div>
-<div id="menu" class="card">
-<h2>¿Quién eres?</h2>
-<button class="btn-yellow" onclick="entrar('pasajero')">🧑 Soy Pasajero</button>
-<button class="btn-blue" onclick="entrar('conductor')">🏍️ Soy Conductor</button>
-<button class="btn-red" onclick="entrar('admin')">👑 Soy Admin</button>
+body{font-family:system-ui;margin:0;background:#0f172a;color:#fff}
+header{padding:12px;text-align:center;background:#16a34a;font-weight:900;font-size:22px}
+.tabs{display:flex;gap:8px;padding:10px}
+.tabs button{flex:1;padding:12px;border:0;border-radius:12px;font-weight:800;background:#1e293b;color:#fff}
+.tabs button.active{background:#22c55e;color:#000}
+#map{height:340px;margin:0 10px;border-radius:14px}
+.card{background:#1e293b;margin:10px;padding:12px;border-radius:14px}
+input{width:100%;padding:12px;margin:6px 0;border-radius:10px;border:0;box-sizing:border-box;font-size:16px}
+.btn{width:100%;padding:14px;border:0;border-radius:12px;font-weight:900;font-size:17px;background:#22c55e;margin-top:8px}
+.btn2{background:#facc15;color:#000}.btnRed{background:#ef4444}.btnBlue{background:#38bdf8;color:#000}
+.small{font-size:13px;opacity:.85}.item{background:#0f172a;padding:10px;border-radius:10px;margin-top:8px}
+.price{background:#fef08a;color:#000;padding:10px;border-radius:10px;font-weight:900;margin-top:8px;text-align:center}
+.tarjeta{background:linear-gradient(135deg,#16a34a,#0ea5e9);padding:16px;border-radius:16px;margin-top:8px}
+.sug{background:#fff;color:#000;padding:10px;border-radius:8px;margin-top:2px;cursor:pointer}
+.clabeBox{background:#fff;color:#000;padding:12px;border-radius:12px;text-align:center;margin-top:8px}
+img.comp{width:100%;border-radius:10px;margin-top:8px}
+.notifAdmin{background:#ef4444;color:#fff;padding:14px;border-radius:12px;font-weight:900;text-align:center;margin-top:10px;animation:parpadeo 1s infinite}
+.notifOk{background:#16a34a;color:#fff;padding:12px;border-radius:12px;font-weight:800;text-align:center;margin-top:10px}
+@keyframes parpadeo{0%{opacity:1}50%{opacity:.6}100%{opacity:1}}
+</style></head><body>
+<header>🛵 MotoRide - Todo el Mundo <div class="small" id="estado-nube">☁️ Conectando a la nube...</div></header>
+<div class="tabs">
+<button id="t-pas" class="active" type="button" onclick="show('pas')">Pasajero</button>
+<button id="t-con" type="button" onclick="show('con')">Conductor</button>
+<button id="t-admin" type="button" onclick="show('admin')">Admin</button>
 </div>
-<div id="pasajero" class="card hidden">
-<h2>🧑 Pasajero</h2>
-<input id="nombrePas" placeholder="Tu nombre">
-<input id="telefonoPas" placeholder="Tu teléfono">
-<h3>💳 Recargar saldo</h3>
-<select id="montoRecarga"><option value="50">$50 pesos</option><option value="100">$100 pesos</option><option value="200">$200 pesos</option><option value="500">$500 pesos</option></select>
-<button class="btn-green" onclick="solicitarRecarga()">Solicitar Recarga</button>
-<h3>📍 Pedir viaje</h3>
-<input id="origen" placeholder="¿Dónde estás? Ej. Zócalo">
-<input id="destino" placeholder="¿A dónde vas? Ej. Coyoacán">
-<button class="btn-yellow" onclick="pedirViaje()">Pedir MotoRide 🚀</button>
-<button onclick="volver()">⬅️ Salir</button>
+<div id="map"></div>
+
+<div id="pas-login" class="card"><h3>🧍 Pasajero</h3>
+<input id="pl-nombre" placeholder="Tu nombre completo"><input id="pl-tel" placeholder="Tu teléfono" type="tel">
+<button class="btn" type="button" onclick="loginPas()">Entrar como Pasajero</button>
+<p class="small">⚠️ Un teléfono solo puede ser de una persona.</p></div>
+
+<div id="pas" class="card" style="display:none">
+<h3>🧍 Hola, <span id="pas-nombre-show"></span></h3>
+<div class="tarjeta"><div>💳 TARJETA VIRTUAL MOTORIDE</div><div style="font-size:26px;font-weight:900" id="saldo-show">$0 MXN</div><div class="small" id="pas-tel-show"></div></div>
+<h3 style="margin-top:14px">💳 Recargar saldo</h3>
+<div class="clabeBox"><div class="small">CLABE para transferir:</div><div id="clabe-show" style="font-size:18px;font-weight:900">---</div><div class="small" id="banco-show"></div><button class="btn btnBlue" type="button" onclick="copiarClabe()">📋 Copiar CLABE</button></div>
+<input id="recarga-monto" type="number" placeholder="Monto que transferiste - ej. 100">
+<input id="recarga-folio" placeholder="Folio / Clave de rastreo">
+<label class="small">📸 Foto del comprobante (obligatoria)</label>
+<input id="recarga-foto" type="file" accept="image/*">
+<button class="btn btnBlue" type="button" onclick="enviarRecarga()">📤 Enviar recarga para revisión</button>
+<p class="small">Tu saldo se acredita cuando el Admin lo apruebe.</p>
+<div id="p-recargas"></div>
+<p class="small" id="pas-ubicacion">📍 Buscando tu ubicación GPS...</p>
+<button class="btn btnBlue" type="button" onclick="miUbicacion()">📍 Usar mi ubicación GPS exacta</button>
+<input id="p-origen" placeholder="Origen - tu ubicación GPS" readonly>
+<input id="p-destino" placeholder="Destino - escribe cualquier lugar" oninput="buscarLugares(this.value)">
+<div id="sugerencias"></div>
+<button class="btn btnBlue" type="button" onclick="activarMarcador()">📍 Poner marcador de mi destino en el mapa - Pícale y arrástralo</button>
+<p class="small" id="msg-marcador">O escribe tu destino arriba, o usa el marcador para más exactitud.</p>
+<button class="btn" type="button" onclick="calcularTarifa()">💰 Calcular tarifa real</button>
+<div id="p-tarifa"></div>
+<button class="btn" type="button" onclick="pedir()">📍 PEDIR MOTOTAXI</button>
+<div id="p-mis-pedidos"></div><div id="p-conductor-vivo"></div>
+<button class="btn btnRed" type="button" onclick="salir('pas')">Cerrar sesión</button>
 </div>
-<div id="conductor" class="card hidden">
-<h2>🏍️ Conductor</h2>
-<input id="nombreCond" placeholder="Tu nombre conductor">
-<button class="btn-green" onclick="activarConductor()">🟢 Estoy Disponible</button>
-<h3>📦 Viajes disponibles</h3>
-<div id="viajesDisponibles"></div>
-<button onclick="volver()">⬅️ Salir</button>
+
+<div id="con-login" class="card" style="display:none"><h3>🏍️ Conductor</h3>
+<input id="cl-nombre" placeholder="Nombre completo"><input id="cl-placa" placeholder="Placa de moto"><input id="cl-modelo" placeholder="Modelo de moto">
+<input id="cl-curp" placeholder="CURP - 18 caracteres" maxlength="18" style="text-transform:uppercase">
+<input id="cl-clabe" placeholder="CLABE - 18 dígitos" maxlength="18" inputmode="numeric">
+<label class="small">📸 Foto de tu INE - Frente (obligatoria, solo la ve el Admin)</label>
+<input id="cl-ine" type="file" accept="image/*">
+<button class="btn btn2" type="button" onclick="loginCon()">Entrar como Conductor</button>
+<p class="small">⚠️ Un CURP solo puede ser de un conductor.</p></div>
+
+<div id="con" class="card" style="display:none">
+<h3>🏍️ Conductor - <span id="con-nombre-show"></span></h3>
+<p class="small" id="con-datos"></p>
+<div class="price" id="con-resumen">Hoy: 0 viajes | Ganancia hoy: $0</div>
+<button class="btn btn2" type="button" onclick="toggleLibre()">🟢 PONERME LIBRE / OCUPADO</button>
+<p class="small" id="c-msg">Estado: Desconectado</p>
+<label><input type="checkbox" id="sonido" checked> 🔔 Timbre de pedidos</label>
+<div id="c-pedidos"></div>
+<button class="btn btnRed" type="button" onclick="salir('con')">Cerrar sesión</button>
 </div>
-<div id="admin" class="card hidden">
-<h2>👑 Panel Admin</h2>
-<button class="btn-yellow" onclick="activarVoz()">🔊 PASO 1 - Activar voz</button>
-<p>El admin debe picarle aquí primero para que hable.</p>
-<h3>⏳ Recargas pendientes</h3>
-<div id="recargasPendientes"></div>
-<h3>📦 Todos los viajes</h3>
-<div id="todosViajes"></div>
-<button onclick="volver()">⬅️ Salir</button>
-</div>
+
+<div id="admin-login" class="card" style="display:none"><h3>⚙️ Admin</h3>
+<input id="ad-pass" type="password" placeholder="Contraseña maestra">
+<button class="btn" type="button" onclick="loginAdmin()">Entrar</button></div>
+
+<div id="admin" class="card" style="display:none"><h3>⚙️ Panel del dueño</h3>
+<button class="btn btnBlue" type="button" onclick="activarNotificaciones()">🔔 PASO 1 - Activar voz y notificaciones - PÍCALE AQUÍ</button>
+<button class="btn btn2" type="button" onclick="probarVoz()">🔊 PASO 2 - Probar voz</button>
+<label><input type="checkbox" id="voz-activa" checked> 🔊 Voz activada</label>
+<p class="small" id="estado-voz">Estado voz: Sin activar.</p>
+<div id="a-notif"></div>
+<div id="a-resumen"></div>
+<button class="btn btn2" type="button" onclick="descargarExcel()">📥 Descargar Excel del día</button>
+<h3>💳 Recargas pendientes</h3>
+<div id="a-recargas"></div>
+<h3>Conductores registrados</h3>
+<div id="a-conductores"></div>
+<h3>Viajes</h3>
+<div id="a-lista"></div>
+<button class="btn btnRed" type="button" onclick="salir('admin')">Cerrar sesión</button>
+<button class="btn" type="button" onclick="borrarTodo()">🧹 Borrar todo</button></div>
+
 <script>
-const firebaseConfig = {
-  apiKey: "AIzaSyBF83gyyfg7DtWAnKzUuckt7J-AynxM7GU",
-  authDomain: "motoride-8bfd0.firebaseapp.com",
-  projectId: "motoride-8bfd0",
-  storageBucket: "motoride-8bfd0.firebasestorage.app",
-  messagingSenderId: "547261139766",
-  appId: "1:547261139766:web:3c842f9a16d7b14c5d8197"
-};
+const ADMIN_PASS="Katherine1102$";
+const ADMIN_CLABE="722969010888256582";
+const ADMIN_BANCO="Tu banco - ej. BBVA / Azteca / Nu";
+const ADMIN_NOMBRE="MotoRide - Katherine";
+const TARIFA_BASE=8, TARIFA_KM=3, TARIFA_MINUTO=0.5, TARIFA_MINIMA=12;
+const COMISION_ADMIN=0.20;
+
+// FIREBASE - TU LLAVE
+const firebaseConfig={apiKey:"AIzaSyBF83gyyfg7DtWAnKzUuckt7J-AynxM7GU",authDomain:"motoride-8bfd0.firebaseapp.com",projectId:"motoride-8bfd0",storageBucket:"motoride-8bfd0.firebasestorage.app",messagingSenderId:"547261139766",appId:"1:547261139766:web:3c842f9a16d7b14c5d8197"};
 firebase.initializeApp(firebaseConfig);
-const db = firebase.firestore();
-let rolActual = "";
-let vozActiva = false;
-function hablar(texto){ if(!vozActiva) return; const u = new SpeechSynthesisUtterance(texto); u.lang = "es-MX"; u.rate = 1; speechSynthesis.speak(u); }
-function activarVoz(){ vozActiva = true; hablar("Voz activada. Te avisaré de cada recarga y cada viaje."); alert("✅ Voz activada"); }
-function entrar(rol){ rolActual = rol; document.getElementById('menu').classList.add('hidden'); document.getElementById(rol).classList.remove('hidden'); }
-function volver(){ document.querySelectorAll('.card').forEach(c=>c.classList.add('hidden')); document.getElementById('menu').classList.remove('hidden'); }
-db.collection("recargas").onSnapshot(()=>{ document.getElementById('status').innerText = "☁️ Conectado - En vivo como Uber"; });
-async function solicitarRecarga(){ const monto = document.getElementById('montoRecarga').value; const nombre = document.getElementById('nombrePas').value || "Pasajero"; const tel = document.getElementById('telefonoPas').value || "Sin telefono"; await db.collection("recargas").add({ nombre, telefono: tel, monto: Number(monto), estado: "pendiente", fecha: new Date() }); alert("✅ Solicitud enviada. Espera a que el Admin la autorice."); }
-async function pedirViaje(){ const origen = document.getElementById('origen').value; const destino = document.getElementById('destino').value; const nombre = document.getElementById('nombrePas').value || "Pasajero"; if(!origen || !destino){ alert("Pon origen y destino"); return; } await db.collection("viajes").add({ nombre, origen, destino, estado: "buscando", fecha: new Date() }); alert("🚀 Viaje pedido, buscando conductor..."); }
-function activarConductor(){ alert("✅ Ya estás disponible, te llegarán viajes."); }
-db.collection("recargas").where("estado","==","pendiente").onSnapshot(snap=>{ const div = document.getElementById('recargasPendientes'); div.innerHTML = ""; snap.forEach(doc=>{ const r = doc.data(); div.innerHTML += `<div class="pedido"><b>${r.nombre} - $${r.monto}</b><br>Tel: ${r.telefono}<br><button class="btn-green" onclick="autorizarRecarga('${doc.id}',${r.monto})">✅ Autorizar</button></div>`; }); snap.docChanges().forEach(ch=>{ if(ch.type==="added" && vozActiva){ hablar(`Recarga de ${ch.doc.data().monto} pesos pendiente de autorizar, de ${ch.doc.data().nombre}`); } }); });
-async function autorizarRecarga(id, monto){ await db.collection("recargas").doc(id).update({estado:"autorizada"}); alert("✅ Recarga de $"+monto+" autorizada"); hablar("Recarga autorizada"); }
-db.collection("viajes").onSnapshot(snap=>{ let htmlDisp = ""; snap.forEach(doc=>{ const v = doc.data(); htmlDisp += `<div class="pedido"><b>${v.nombre}</b><br>${v.origen} ➡️ ${v.destino}<br>Estado: ${v.estado}</div>`; }); const d1 = document.getElementById('viajesDisponibles'); if(d1) d1.innerHTML = htmlDisp || "Sin viajes"; const d2 = document.getElementById('todosViajes'); if(d2) d2.innerHTML = htmlDisp || "Sin viajes"; snap.docChanges().forEach(ch=>{ if(ch.type==="added" && vozActiva && rolActual==="admin"){ hablar(`Nuevo viaje de ${ch.doc.data().origen} a ${ch.doc.data().destino}`); } }); });
-</script>
-</body>
-</html>
+const db=firebase.firestore();
+
+let map=L.map('map').setView([19.2619,-99.1033],14);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(map);
+let markers=[], rutaLine=null, miLat=null, miLng=null, lastPedidosCount=0, kmActual=0, minutosActual=0, totalActual=0, destinoLat=null, destinoLng=null, buscando=null, fotoBase64='', ineBase64='';
+let origenLat=null, origenLng=null;
+let marcadorDestino=null, modoMarcador=false;
+let lastRecargasPendientes=-1, lastConductoresCount=-1, notifYaMostrada=false;
+let vozDesbloqueada=false, intervaloVoz=null;
+
+// DATOS EN LA NUBE - EN VIVO
+let NUBE={pedidos:[],recargas:[],conductores_reg:[],pasajeros:[],conductores:[],saldos:{}};
+function escucharNube(){
+  db.collection('pedidos').orderBy('id','desc').limit(100).onSnapshot(s=>{ NUBE.pedidos=s.docs.map(d=>({docId:d.id,...d.data()})); render(); document.getElementById('estado-nube').innerText='☁️ Conectado - En vivo como Uber'; });
+  db.collection('recargas').orderBy('id','desc').limit(100).onSnapshot(s=>{ NUBE.recargas=s.docs.map(d=>({docId:d.id,...d.data()})); render(); });
+  db.collection('conductores_reg').onSnapshot(s=>{ NUBE.conductores_reg=s.docs.map(d=>({docId:d.id,...d.data()})); render(); });
+  db.collection('pasajeros').onSnapshot(s=>{ NUBE.pasajeros=s.docs.map(d=>({docId:d.id,...d.data()})); render(); });
+  db.collection('conductores_libres').onSnapshot(s=>{ NUBE.conductores=s.docs.map(d=>({docId:d.id,...d.data()})); render(); });
+  db.collection('saldos').onSnapshot(s=>{ s.docs.forEach(d=>{ NUBE.saldos[d.id]=d.data().saldo; }); render(); });
+}
+escucharNube();
+function get(k){ if(k==='xochi_pedidos') return NUBE.pedidos; if(k==='xochi_recargas') return NUBE.recargas; if(k==='xochi_conductores_reg') return NUBE.conductores_reg; if(k==='xochi_pasajeros') return NUBE.pasajeros; if(k==='xochi_conductores') return NUBE.conductores; try{return JSON.parse(localStorage.getItem(k)||'[]')}catch(e){return[]} }
+async function set(k,v){ /* ya no se usa localStorage para datos compartidos, se guarda directo en Firestore */ }
+async function guardarEnNube(coleccion, id, datos){ try{ await db.collection(coleccion).doc(String(id)).set(datos,{merge:true}); }catch(e){ alert('Error nube: '+e.message); } }
+async function actualizarEnNube(coleccion, docId, datos){ try{ await db.collection(coleccion).doc(docId).update(datos); }catch(e){ console.log(e); } }
+function getSaldo(){ return NUBE.saldos[localStorage.getItem('pas_tel')||'']||0; }
+function show(t){['pas','con','admin'].forEach(x=>{let l=document.getElementById(x+'-login'),m=document.getElementById(x);let a=x===t; if(l) l.style.display=(a&&!sessionStorage.getItem('ses_'+x))?'block':'none'; if(m) m.style.display=(a&&sessionStorage.getItem('ses_'+x))?'block':'none'; document.getElementById('t-'+x).classList.toggle('active',a);}); render();}
+function timbre(){try{let ctx=new (window.AudioContext||window.webkitAudioContext)(); for(let i=0;i<3;i++){let o=ctx.createOscillator(),g=ctx.createGain();o.connect(g);g.connect(ctx.destination);o.frequency.value=880;g.gain.setValueAtTime(0.3,ctx.currentTime+i*0.4);o.start(ctx.currentTime+i*0.4);o.stop(ctx.currentTime+i*0.4+0.3);}}catch(e){}}
+function timbreAdmin(){try{let ctx=new (window.AudioContext||window.webkitAudioContext)(); for(let i=0;i<5;i++){let o=ctx.createOscillator(),g=ctx.createGain();o.connect(g);g.connect(ctx.destination);o.frequency.value=i%2==0?880:1200;g.gain.setValueAtTime(0.4,ctx.currentTime+i*0.3);o.start(ctx.currentTime+i*0.3);o.stop(ctx.currentTime+i*0.3+0.25);}}catch(e){}}
+function copiarClabe(){if(navigator.clipboard) navigator.clipboard.writeText(ADMIN_CLABE).then(()=>alert('✅ CLABE copiada')); else alert('CLABE: '+ADMIN_CLABE);}
+function hablar(texto){
+  let check=document.getElementById('voz-activa'); if(check && !check.checked) return;
+  if(!('speechSynthesis' in window)) return; if(!vozDesbloqueada) return;
+  try{ window.speechSynthesis.cancel(); if(window.speechSynthesis.paused) window.speechSynthesis.resume(); let u=new SpeechSynthesisUtterance(texto); u.lang='es-MX'; u.rate=0.95; u.volume=1; let voces=window.speechSynthesis.getVoices(); let v=voces.find(x=>x.lang && x.lang.toLowerCase().includes('es'))||voces[0]; if(v) u.voice=v; window.speechSynthesis.speak(u); }catch(e){}
+}
+function probarVoz(){ if(!vozDesbloqueada){alert('Primero PASO 1'); return;} hablar("Hola Katherine. Recarga de cien pesos pendiente de autorizar."); }
+function activarNotificaciones(){ vozDesbloqueada=true; try{ let u=new SpeechSynthesisUtterance("Voz activada. Ya te voy a avisar cuando llegue una recarga."); u.lang='es-MX'; window.speechSynthesis.speak(u); }catch(e){} if("Notification" in window) Notification.requestPermission(); document.getElementById('estado-voz').innerText='✅ Voz desbloqueada'; alert('✅ Listo. Ahora PASO 2'); }
+function notificarAdmin(titulo,mensaje,voz){ timbreAdmin(); if(voz) hablar(voz); if("Notification" in window && Notification.permission==="granted"){ try{ new Notification(titulo,{body:mensaje}); }catch(e){} } if(navigator.vibrate) navigator.vibrate([300,200,300]); if(intervaloVoz) clearInterval(intervaloVoz); if(voz){ intervaloVoz=setInterval(()=>{ if(get('xochi_recargas').filter(r=>r.estado==='Pendiente').length===0){clearInterval(intervaloVoz); return;} hablar(voz); },8000); } }
+
+async function buscarLugares(q){ let box=document.getElementById('sugerencias'); if(!q||q.length<3){box.innerHTML='';return;} box.innerHTML='<div class="sug">🔍 Buscando...</div>'; if(buscando) clearTimeout(buscando); buscando=setTimeout(async()=>{ try{ let r=await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=6&addressdetails=1&q=${encodeURIComponent(q)}`); let j=await r.json(); if(!j.length){ box.innerHTML=`<div class="sug" onclick="usarTextoLibre()">📍 No lo encontré - Pícale al destino en el mapa</div>`; return; } box.innerHTML=j.map(l=>{ let nombre=l.display_name.split(',').slice(0,2).join(', '); let safe=nombre.replace(/'/g,"").replace(/"/g,""); return `<div class="sug" onclick="elegirLugarReal('${safe}','${l.lat}','${l.lon}')">📍 ${nombre}</div>`; }).join(''); }catch(e){ box.innerHTML=`<div class="sug">⚠️ Sin internet</div>`; } },500); }
+function elegirLugarReal(nombre, lat, lng){ destinoLat=parseFloat(lat); destinoLng=parseFloat(lng); document.getElementById('p-destino').value=nombre; document.getElementById('sugerencias').innerHTML=''; if(rutaLine) map.removeLayer(rutaLine); if(marcadorDestino) map.removeLayer(marcadorDestino); marcadorDestino=L.marker([destinoLat,destinoLng],{draggable:true}).addTo(map).bindPopup('📍 Destino: '+nombre).openPopup(); marcadorDestino.on('dragend', function(){ let pos=marcadorDestino.getLatLng(); destinoLat=pos.lat; destinoLng=pos.lng; actualizarNombreDestino(pos.lat,pos.lng); calcularTarifa(); }); calcularTarifa(); }
+function activarMarcador(){ modoMarcador=true; document.getElementById('msg-marcador').innerHTML='🟢 Modo marcador activado. Pícale al mapa y arrastra el pin.'; alert('📍 Ahora pícale al mapa donde quieres tu destino.'); }
+map.on('click', function(e){ if(!modoMarcador) return; ponerMarcadorDestino(e.latlng.lat,e.latlng.lng); });
+function ponerMarcadorDestino(lat,lng){ destinoLat=lat; destinoLng=lng; if(marcadorDestino) map.removeLayer(marcadorDestino); if(rutaLine) map.removeLayer(rutaLine); marcadorDestino=L.marker([lat,lng],{draggable:true}).addTo(map).bindPopup('📍 Tu destino aquí - Arrástrame').openPopup(); marcadorDestino.on('dragend', function(){ let pos=marcadorDestino.getLatLng(); destinoLat=pos.lat; destinoLng=pos.lng; actualizarNombreDestino(pos.lat,pos.lng); calcularTarifa(); }); actualizarNombreDestino(lat,lng); calcularTarifa(); }
+async function actualizarNombreDestino(lat,lng){ try{ let r=await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`); let j=await r.json(); if(j.display_name){ document.getElementById('p-destino').value=j.display_name.split(',').slice(0,3).join(','); } }catch(e){} }
+function usarTextoLibre(){ let q=document.getElementById('p-destino').value; map.once('click', function(e){ elegirLugarReal(q, e.latlng.lat, e.latlng.lng); }); }
+function miUbicacion(){ if(!navigator.geolocation){alert('Sin GPS');return;} navigator.geolocation.getCurrentPosition(async pos=>{ miLat=pos.coords.latitude; miLng=pos.coords.longitude; origenLat=miLat; origenLng=miLng; map.setView([miLat,miLng],15); let mk=L.marker([miLat,miLng]).addTo(map).bindPopup('📍 Tú estás aquí').openPopup(); markers.push(mk); try{let r=await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${miLat}&lon=${miLng}&format=json`);let j=await r.json(); document.getElementById('p-origen').value=j.display_name?j.display_name.split(',').slice(0,3).join(','):'Mi ubicación GPS';}catch(e){document.getElementById('p-origen').value='Mi ubicación GPS';} if(destinoLat) calcularTarifa(); },()=>{alert('Activa GPS');},{enableHighAccuracy:true}); }
+async function loginPas(){ let n=document.getElementById('pl-nombre').value.trim(), t=document.getElementById('pl-tel').value.trim(); if(!n||!t||t.length<8){alert('Pon nombre y teléfono');return;} let existe=NUBE.pasajeros.find(r=>r.tel===t); if(existe && existe.nombre.toLowerCase()!==n.toLowerCase()){alert(`❌ Teléfono ya registrado con: ${existe.nombre}`); return;} if(!existe){ await guardarEnNube('pasajeros', t, {nombre:n,tel:t,fecha:new Date().toLocaleString()}); } localStorage.setItem('pas_nombre',n); localStorage.setItem('pas_tel',t); sessionStorage.setItem('ses_pas','1'); document.getElementById('pas-nombre-show').innerText=n; document.getElementById('pas-tel-show').innerText='Tel: '+t; show('pas'); miUbicacion(); }
+document.getElementById('cl-ine')?.addEventListener('change',function(e){let f=e.target.files[0]; if(!f) return; let r=new FileReader(); r.onload=ev=>{ineBase64=ev.target.result;}; r.readAsDataURL(f);});
+async function loginCon(){ let n=document.getElementById('cl-nombre').value.trim(), p=document.getElementById('cl-placa').value.trim(), m=document.getElementById('cl-modelo').value.trim(), c=document.getElementById('cl-curp').value.trim().toUpperCase(), cl=document.getElementById('cl-clabe').value.trim(); if(!n||!p||!m){alert('Falta datos');return;} if(!/^[A-Z]{4}[0-9]{6}[HM][A-Z]{5}[0-9A-Z]{2}$/.test(c)){alert('CURP inválida');return;} if(!/^\d{18}$/.test(cl)){alert('CLABE inválida');return;} let existe=NUBE.conductores_reg.find(r=>r.curp===c); if(existe && existe.nombre.toLowerCase()!==n.toLowerCase()){alert(`❌ CURP ya registrado con: ${existe.nombre}`); return;} if(!ineBase64 && !existe){alert('⚠️ Sube foto INE'); return;} let ineFinal=ineBase64||(existe?existe.ine:''); let esNuevo=!existe; await guardarEnNube('conductores_reg', c, {nombre:n,placa:p,modelo:m,curp:c,clabe:cl,ine:ineFinal,fecha:new Date().toLocaleString()}); localStorage.setItem('con_datos',JSON.stringify({nombre:n,placa:p,modelo:m,curp:c,clabe:cl,ine:ineFinal})); sessionStorage.setItem('ses_con','1'); document.getElementById('con-nombre-show').innerText=n; document.getElementById('con-datos').innerText=`Placa: ${p} | Modelo: ${m}`; if(esNuevo){ localStorage.setItem('notif_nuevo_conductor', JSON.stringify({nombre:n,fecha:new Date().toLocaleString()})); } show('con'); miUbicacion(); }
+function loginAdmin(){ if(document.getElementById('ad-pass').value===ADMIN_PASS){sessionStorage.setItem('ses_admin','1'); show('admin');} else alert('❌ Contraseña incorrecta'); }
+function salir(t){sessionStorage.removeItem('ses_'+t); show(t);}
+document.getElementById('recarga-foto')?.addEventListener('change',function(e){let f=e.target.files[0]; if(!f) return; let r=new FileReader(); r.onload=ev=>{fotoBase64=ev.target.result;}; r.readAsDataURL(f);});
+async function enviarRecarga(){ let monto=parseFloat(document.getElementById('recarga-monto').value), folio=document.getElementById('recarga-folio').value.trim(); if(!monto||monto<=0){alert('Pon monto');return;} if(!folio){alert('Pon folio');return;} if(!fotoBase64){alert('Sube foto comprobante');return;} let id=Date.now(); await guardarEnNube('recargas', id, {id,nombre:localStorage.getItem('pas_nombre'),tel:localStorage.getItem('pas_tel'),monto,folio,foto:fotoBase64,estado:'Pendiente',fecha:new Date().toLocaleString()}); alert('✅ Recarga enviada. La Admin la verá en vivo.'); document.getElementById('recarga-monto').value=''; document.getElementById('recarga-folio').value=''; document.getElementById('recarga-foto').value=''; fotoBase64=''; }
+async function aprobarRecarga(id){ let r=NUBE.recargas.find(x=>x.id===id); if(!r) return; if(r.estado!=='Pendiente'){alert('Ya revisada');return;} if(!confirm(`¿Aprobar $${r.monto} para ${r.nombre}?`)) return; let saldoActual=NUBE.saldos[r.tel]||0; await guardarEnNube('saldos', r.tel, {saldo:saldoActual+r.monto}); await actualizarEnNube('recargas', r.docId, {estado:'Aprobada'}); if(intervaloVoz) clearInterval(intervaloVoz); hablar(`Recarga de ${r.monto} pesos aprobada.`); alert(`✅ Aprobada`); }
+async function rechazarRecarga(id){ let r=NUBE.recargas.find(x=>x.id===id); if(r && confirm('¿Rechazar?')){ await actualizarEnNube('recargas', r.docId, {estado:'Rechazada'}); } }
+function descargarExcel(){ let pedidos=NUBE.pedidos; let regs=NUBE.conductores_reg; let hoy=new Date().toLocaleDateString(); let rows=[["Nombre","CURP","Viajes","CLABE","Total","Fecha"]]; let totalPagar=0; regs.forEach(con=>{ let viajes=pedidos.filter(p=>p.conductorNombre===con.nombre && p.estado==='Terminado'); let total=viajes.reduce((s,p)=>s+(p.conductor||0),0); totalPagar+=total; rows.push([con.nombre,con.curp,viajes.length,con.clabe,total,hoy]); }); rows.push(["","","","TOTAL:",totalPagar,hoy]); let csv=rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(",")).join("\n"); let blob=new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8;"}); let a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=`Pagos_${new Date().toISOString().slice(0,10)}.csv`; a.click(); alert(`Total: $${totalPagar}`); }
+async function calcularTarifa(){ let d=document.getElementById('p-destino').value.trim(); if(origenLat===null){alert('Primero GPS'); miUbicacion(); return;} if(!d){alert('Pon destino');return;} if(destinoLat===null){ try{let r=await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(d)}`);let j=await r.json(); if(j.length){destinoLat=parseFloat(j[0].lat); destinoLng=parseFloat(j[0].lon); calcularConCoords(destinoLat,destinoLng); return;}}catch(e){} document.getElementById('p-tarifa').innerHTML=`<div class="price">⚠️ Elige destino de la lista o pícale en el mapa.</div>`; return; } calcularConCoords(destinoLat,destinoLng); }
+async function calcularConCoords(dLat,dLng){ document.getElementById('p-tarifa').innerHTML='Calculando ruta real...'; try{ let r=await fetch(`https://router.project-osrm.org/route/v1/driving/${origenLng},${origenLat};${dLng},${dLat}?overview=full&geometries=geojson`); let j=await r.json(); if(j.routes && j.routes[0]){ kmActual=j.routes[0].distance/1000; minutosActual=Math.round(j.routes[0].duration/60); let total=TARIFA_BASE+(kmActual*TARIFA_KM)+(minutosActual*TARIFA_MINUTO); total=Math.max(total,TARIFA_MINIMA); totalActual=Math.round(total); if(rutaLine) map.removeLayer(rutaLine); let coords=j.routes[0].geometry.coordinates.map(c=>[c[1],c[0]]); rutaLine=L.polyline(coords,{color:'#2563eb',weight:5}).addTo(map); map.fitBounds(rutaLine.getBounds(),{padding:[30,30]}); document.getElementById('p-tarifa').innerHTML=`<div class="price">📏 ${kmActual.toFixed(2)} km | ⏱️ ${minutosActual} min<br>💰 TOTAL: $${totalActual} MXN</div>`; return; } }catch(e){} document.getElementById('p-tarifa').innerHTML=`<div class="price">⚠️ No se pudo calcular</div>`; }
+async function pedir(){ let o=document.getElementById('p-origen').value.trim(), d=document.getElementById('p-destino').value.trim(); let n=localStorage.getItem('pas_nombre'), t=localStorage.getItem('pas_tel'); if(!o||!d){alert('Pon origen y destino');return;} if(!totalActual||kmActual===0){alert('Primero calcula tarifa'); calcularTarifa(); return;} if(getSaldo()<totalActual){alert(`Saldo insuficiente. Tienes $${getSaldo()} y cuesta $${totalActual}`);return;} let id=Date.now(); await guardarEnNube('pedidos', id, {id,nombre:n,tel:t,origen:o,destino:d,km:kmActual.toFixed(2),minutos:minutosActual,total:totalActual,admin:Math.round(totalActual*COMISION_ADMIN),conductor:totalActual-Math.round(totalActual*COMISION_ADMIN),estado:'Buscando conductor',fecha:new Date().toLocaleTimeString(),conductorNombre:'',destLat:destinoLat,destLng:destinoLng}); alert(`✅ Pedido enviado! Total $${totalActual} - Ya le llegó a los conductores`); }
+let libre=false;
+async function toggleLibre(){ let datos=JSON.parse(localStorage.getItem('con_datos')||'{}'); if(!datos.nombre){alert('Inicia sesión');return;} libre=!libre; if(libre){ await guardarEnNube('conductores_libres', datos.curp, {...datos,lat:miLat,lng:miLng,hora:new Date().toLocaleTimeString()}); document.getElementById('c-msg').innerText='Estado: 🟢 LIBRE'; alert('🟢 Ya estás LIBRE - Te van a llegar pedidos'); } else { try{ await db.collection('conductores_libres').doc(datos.curp).delete(); }catch(e){} document.getElementById('c-msg').innerText='Estado: 🔴 Desconectado'; } render(); }
+async function aceptar(id){ let p=NUBE.pedidos.find(x=>x.id===id); let d=JSON.parse(localStorage.getItem('con_datos')||'{}'); if(p){ await actualizarEnNube('pedidos', p.docId, {estado:'Aceptado',conductorNombre:d.nombre}); alert('Aceptaste el viaje'); } }
+async function iniciarViaje(id){ let p=NUBE.pedidos.find(x=>x.id===id); if(p){ await actualizarEnNube('pedidos', p.docId, {estado:'En viaje'}); } }
+async function terminarViaje(id){ let p=NUBE.pedidos.find(x=>x.id===id); if(!p) return; let saldo=NUBE.saldos[p.tel]||0; if(saldo<p.total){alert('Pasajero sin saldo');return;} await guardarEnNube('saldos', p.tel, {saldo:saldo-p.total}); await actualizarEnNube('pedidos', p.docId, {estado:'Terminado'}); alert(`✅ Viaje terminado. Tu ganancia: $${p.conductor}`); }
+async function cancelarViaje(id){ let p=NUBE.pedidos.find(x=>x.id===id); if(p){ await actualizarEnNube('pedidos', p.docId, {estado:'Cancelado'}); } }
+async function borrarTodo(){ if(confirm('¿Borrar todo en la nube?')){ let cols=['pedidos','recargas','conductores_reg','pasajeros','conductores_libres','saldos']; for(let c of cols){ let snap=await db.collection(c).get(); snap.forEach(d=>d.ref.delete()); } } }
+function render(){
+let pedidos=NUBE.pedidos, cons=NUBE.conductores, recs=NUBE.recargas, regs=NUBE.conductores_reg;
+document.getElementById('clabe-show').innerText=ADMIN_CLABE; document.getElementById('banco-show').innerText='Banco: '+ADMIN_BANCO+' | '+ADMIN_NOMBRE;
+if(pedidos.length>lastPedidosCount && sessionStorage.getItem('ses_con') && document.getElementById('sonido')?.checked) timbre();
+lastPedidosCount=pedidos.length;
+document.getElementById('saldo-show').innerText='$'+getSaldo()+' MXN';
+if(sessionStorage.getItem('ses_admin')){
+  let pendientes=recs.filter(r=>r.estado==='Pendiente');
+  let nuevoConductor=null; try{ nuevoConductor=JSON.parse(localStorage.getItem('notif_nuevo_conductor')||'null'); }catch(e){}
+  let htmlNotif='';
+  if(pendientes.length>0){ htmlNotif+=`<div class="notifAdmin">💳 RECARGA PENDIENTE POR AUTORIZAR<br>${pendientes.length} recarga(s) - ${pendientes[0].nombre} - $${pendientes[0].monto}</div>`; }
+  if(nuevoConductor){ htmlNotif+=`<div class="notifAdmin" style="background:#f59e0b;color:#000">🏍️ NUEVO CONDUCTOR REGISTRADO<br>${nuevoConductor.nombre}</div>`; }
+  if(pendientes.length===0 && !nuevoConductor){ htmlNotif=`<div class="notifOk">✅ Sin pendientes</div>`; }
+  document.getElementById('a-notif').innerHTML=htmlNotif;
+  if(lastRecargasPendientes!==-1){
+    if(pendientes.length>lastRecargasPendientes){ let r=pendientes[0]; notificarAdmin("💳 RECARGA PENDIENTE", `${r.nombre} - $${r.monto}`, `Recarga de ${r.monto} pesos pendiente de autorizar, de ${r.nombre}.`); }
+    if(regs.length>lastConductoresCount){ let ultimo=regs[regs.length-1]; notificarAdmin("🏍️ NUEVO CONDUCTOR", `${ultimo.nombre}`, `Nuevo conductor registrado. ${ultimo.nombre} se acaba de registrar.`); }
+  }
+  lastRecargasPendientes=pendientes.length; lastConductoresCount=regs.length;
+  if(nuevoConductor && !notifYaMostrada){ notifYaMostrada=true; setTimeout(()=>{ localStorage.removeItem('notif_nuevo_conductor'); },15000); }
+}
+let miPedido=pedidos.find(p=>p.tel===localStorage.getItem('pas_tel') && (p.estado==='Aceptado'||p.estado==='En viaje'));
+if(miPedido && miPedido.conductorNombre){ document.getElementById('p-conductor-vivo').innerHTML=`<div class="price">🛵 Tu conductor ${miPedido.conductorNombre} viene en camino - ${miPedido.estado}</div>`; } else document.getElementById('p-conductor-vivo').innerHTML='';
+document.getElementById('p-recargas').innerHTML='<h4>Tus recargas</h4>'+(recs.filter(r=>r.tel===localStorage.getItem('pas_tel')).map(r=>`<div class="item">💳 $${r.monto} - <b>${r.estado}</b></div>`).join('')||'<p class="small">Sin recargas</p>');
+document.getElementById('p-mis-pedidos').innerHTML='<h4>Tus viajes</h4>'+(pedidos.filter(p=>p.tel===localStorage.getItem('pas_tel')).map(p=>`<div class="item">🧍 ${p.origen} → ${p.destino}<br>📏 ${p.km} km - 💰 $${p.total} - <b>${p.estado}</b></div>`).join('')||'<p class="small">Sin viajes</p>');
+let datos=JSON.parse(localStorage.getItem('con_datos')||'{}');
+let misViajes=pedidos.filter(p=>p.conductorNombre===datos.nombre && p.estado==='Terminado');
+let ganHoy=misViajes.reduce((s,p)=>s+(p.conductor||0),0);
+document.getElementById('con-resumen').innerText=`Hoy: ${misViajes.length} viajes | Ganancia: $${ganHoy}`;
+document.getElementById('c-pedidos').innerHTML='<h4>Pedidos en vivo</h4>'+(pedidos.map(p=>{ let btns=''; if(p.estado==='Buscando conductor') btns=`<button class="btn" type="button" onclick="aceptar(${p.id})">Aceptar viaje</button>`; if(p.estado==='Aceptado' && p.conductorNombre===datos.nombre) btns=`<button class="btn btnBlue" type="button" onclick="iniciarViaje(${p.id})">▶️ Iniciar viaje</button> <button class="btn btnRed" type="button" onclick="cancelarViaje(${p.id})">Cancelar</button>`; if(p.estado==='En viaje' && p.conductorNombre===datos.nombre) btns=`<button class="btn" type="button" onclick="terminarViaje(${p.id})">✅ Terminar - Cobrar $${p.total}</button>`; return `<div class="item">🧍 ${p.nombre} - ${p.origen} → ${p.destino}<br>📏 ${p.km} km - $${p.total} | Tú ganas $${p.conductor}<br><b>${p.estado}</b><br>${btns}</div>`}).join('')||'<p class="small">Sin pedidos</p>');
+let totalVentas=pedidos.filter(p=>p.estado==='Terminado').reduce((s,p)=>s+(p.total||0),0);
+let totalAdmin=pedidos.filter(p=>p.estado==='Terminado').reduce((s,p)=>s+(p.admin||0),0);
+document.getElementById('a-resumen').innerHTML=`<div class="price">💰 Ventas: $${totalVentas} | Tu ganancia: $${totalAdmin}<br>Viajes: ${pedidos.filter(p=>p.estado==='Terminado').length} | Pendientes: ${recs.filter(r=>r.estado==='Pendiente').length}</div>`;
+document.getElementById('a-recargas').innerHTML=(recs.filter(r=>r.estado==='Pendiente').map(r=>`<div class="item"><b>${r.nombre}</b> - Tel ${r.tel}<br>💳 $${r.monto} - Folio: ${r.folio}<br>${r.fecha}<br><img class="comp" src="${r.foto}"><button class="btn" type="button" onclick="aprobarRecarga(${r.id})">✅ Aprobar</button><button class="btn btnRed" type="button" onclick="rechazarRecarga(${r.id})">❌ Rechazar</button></div>`).join('')||'<p class="small">No hay pendientes ✅</p>');
+document.getElementById('a-conductores').innerHTML=regs.map(c=>{ let viajes=pedidos.filter(p=>p.conductorNombre===c.nombre && p.estado==='Terminado'); let total=viajes.reduce((s,p)=>s+(p.conductor||0),0); return `<div class="item"><b>${c.nombre}</b> - ${c.modelo} - ${c.placa}<br>CURP: ${c.curp}<br>CLABE: ${c.clabe}<br>Viajes: ${viajes.length} - A transferir: $${total}<br><b>INE:</b><br>${c.ine?`<img class="comp" src="${c.ine}">`:'Sin INE'}</div>`; }).join('')||'<p class="small">Sin conductores</p>';
+document.getElementById('a-lista').innerHTML='<b>Viajes:</b>'+pedidos.map(p=>`<div class="item">${p.nombre} - ${p.destino} - $${p.total} - ${p.estado} - ${p.conductorNombre||'-'}</div>`).join('');
+}
+if(localStorage.getItem('pas_nombre')){document.getElementById('pl-nombre').value=localStorage.getItem('pas_nombre'); document.getElementById('pl-tel').value=localStorage.getItem('pas_tel')||'';}
+show('pas');
+</script></body></html>
