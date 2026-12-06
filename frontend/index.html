@@ -89,10 +89,10 @@ img.comp{width:100%;border-radius:10px;margin-top:8px}
 <button class="btn" type="button" onclick="loginAdmin()">Entrar</button></div>
 
 <div id="admin" class="card" style="display:none"><h3>⚙️ Panel del dueño</h3>
-<button class="btn btnBlue" type="button" onclick="activarNotificaciones()">🔔 Activar notificaciones y voz</button>
-<p class="small">Pícale 1 vez para que te hable. Después prueba con el botón de abajo.</p>
-<button class="btn btn2" type="button" onclick="probarVoz()">🔊 Probar voz - Pícale para escuchar</button>
-<label><input type="checkbox" id="voz-activa" checked> 🔊 Voz activada - Que me hable de las recargas</label>
+<button class="btn btnBlue" type="button" onclick="activarNotificaciones()">🔔 PASO 1 - Activar voz y notificaciones - PÍCALE AQUÍ</button>
+<button class="btn btn2" type="button" onclick="probarVoz()">🔊 PASO 2 - Probar voz - Debe hablar ahora</button>
+<label><input type="checkbox" id="voz-activa" checked> 🔊 Voz activada</label>
+<p class="small" id="estado-voz">Estado voz: Sin activar. Pícale al PASO 1.</p>
 <div id="a-notif"></div>
 <div id="a-resumen"></div>
 <button class="btn btn2" type="button" onclick="descargarExcel()">📥 Descargar Excel del día para pagar a conductores</button>
@@ -118,6 +118,7 @@ let markers=[], rutaLine=null, miLat=null, miLng=null, lastPedidosCount=0, kmAct
 let origenLat=null, origenLng=null;
 let marcadorDestino=null, modoMarcador=false;
 let lastRecargasPendientes=-1, lastConductoresCount=-1, notifYaMostrada=false;
+let vozDesbloqueada=false, intervaloVoz=null;
 function get(k){try{return JSON.parse(localStorage.getItem(k)||'[]')}catch(e){return[]}}
 function set(k,v){localStorage.setItem(k,JSON.stringify(v)); try{new BroadcastChannel('xochi').postMessage('update')}catch(e){}}
 function getSaldo(){return parseFloat(localStorage.getItem('saldo_'+(localStorage.getItem('pas_tel')||''))||'0')}
@@ -126,29 +127,46 @@ function timbre(){try{let ctx=new (window.AudioContext||window.webkitAudioContex
 function timbreAdmin(){try{let ctx=new (window.AudioContext||window.webkitAudioContext)(); for(let i=0;i<5;i++){let o=ctx.createOscillator(),g=ctx.createGain();o.connect(g);g.connect(ctx.destination);o.frequency.value=i%2==0?880:1200;g.gain.setValueAtTime(0.4,ctx.currentTime+i*0.3);o.start(ctx.currentTime+i*0.3);o.stop(ctx.currentTime+i*0.3+0.25);}}catch(e){}}
 function copiarClabe(){if(navigator.clipboard) navigator.clipboard.writeText(ADMIN_CLABE).then(()=>alert('✅ CLABE copiada')); else alert('CLABE: '+ADMIN_CLABE);}
 
-// VOZ QUE HABLA - ADMIN
+// VOZ CORREGIDA - DESBLOQUEO OBLIGATORIO POR EL CELULAR
 function hablar(texto){
   let check=document.getElementById('voz-activa');
   if(check && !check.checked) return;
-  if(!('speechSynthesis' in window)) return;
+  if(!('speechSynthesis' in window)){ document.getElementById('estado-voz').innerText='❌ Tu navegador no tiene voz'; return; }
+  if(!vozDesbloqueada){ document.getElementById('estado-voz').innerText='⚠️ Primero pícale a PASO 1 para desbloquear la voz'; return; }
   try{
     window.speechSynthesis.cancel();
+    // Truco para iPhone: resume si estaba pausado
+    if(window.speechSynthesis.paused) window.speechSynthesis.resume();
     let u=new SpeechSynthesisUtterance(texto);
-    u.lang='es-MX'; u.rate=1; u.pitch=1; u.volume=1;
+    u.lang='es-MX'; u.rate=0.95; u.pitch=1; u.volume=1;
     let voces=window.speechSynthesis.getVoices();
-    let vozEsp=voces.find(v=>v.lang.includes('es')) || voces[0];
+    let vozEsp=voces.find(v=>v.lang && v.lang.toLowerCase().includes('es-mx')) || voces.find(v=>v.lang && v.lang.toLowerCase().includes('es')) || voces[0];
     if(vozEsp) u.voice=vozEsp;
     window.speechSynthesis.speak(u);
-  }catch(e){}
+    document.getElementById('estado-voz').innerText='🔊 Hablando: '+texto;
+  }catch(e){ document.getElementById('estado-voz').innerText='❌ Error de voz: '+e; }
 }
 function probarVoz(){
+  if(!vozDesbloqueada){ alert('⚠️ Primero pícale a PASO 1 - Activar voz, y luego a este botón. El celular no deja hablar si no le picaste primero.'); return; }
   hablar("Hola Katherine. Esto es una prueba. Recarga de cien pesos pendiente de autorizar.");
-  alert('¿Escuchaste la voz? Si no, sube el volumen de tu celular.');
 }
 function activarNotificaciones(){
-  if("Notification" in window){ Notification.requestPermission().then(p=>{ if(p==="granted") alert('✅ Notificaciones activadas'); }); }
-  hablar("Notificaciones y voz activadas. Ya te voy a avisar cuando llegue una recarga.");
-  alert('✅ Voz y notificaciones activadas. Ahora pícale a Probar voz.');
+  // DESBLOQUEO: esto DEBE hacerse con un click del usuario, si no el celular bloquea la voz
+  vozDesbloqueada=true;
+  try{
+    window.speechSynthesis.cancel();
+    let u=new SpeechSynthesisUtterance("Voz activada. Ya te voy a avisar cuando llegue una recarga.");
+    u.lang='es-MX'; u.rate=0.95; u.volume=1;
+    let voces=window.speechSynthesis.getVoices();
+    let v=voces.find(x=>x.lang && x.lang.toLowerCase().includes('es')) || voces[0];
+    if(v) u.voice=v;
+    window.speechSynthesis.speak(u);
+    // Cargar voces para iPhone que tardan
+    if(window.speechSynthesis.onvoiceschanged!==undefined){ window.speechSynthesis.onvoiceschanged=function(){}; }
+  }catch(e){}
+  if("Notification" in window){ Notification.requestPermission().then(p=>{}); }
+  document.getElementById('estado-voz').innerText='✅ Voz desbloqueada. Ahora pícale a PASO 2 - Probar voz.';
+  alert('✅ PASO 1 listo. Ahora pícale a PASO 2 - Probar voz.\nSi no se escucha, sube el volumen y quita el modo silencio / vibrar.');
 }
 function notificarAdmin(titulo, mensaje, voz){
   timbreAdmin();
@@ -157,6 +175,11 @@ function notificarAdmin(titulo, mensaje, voz){
     try{ new Notification(titulo,{body:mensaje}); }catch(e){}
   }
   if(navigator.vibrate) navigator.vibrate([300,200,300]);
+  // Repetir voz cada 8 segundos mientras haya pendientes, para que sí la escuches
+  if(intervaloVoz) clearInterval(intervaloVoz);
+  if(voz){
+    intervaloVoz=setInterval(()=>{ let recs=get('xochi_recargas'); if(recs.filter(r=>r.estado==='Pendiente').length===0){ clearInterval(intervaloVoz); return; } hablar(voz); }, 8000);
+  }
 }
 
 async function buscarLugares(q){
@@ -254,7 +277,7 @@ document.getElementById('con-nombre-show').innerText=n; document.getElementById(
 if(esNuevo){ localStorage.setItem('notif_nuevo_conductor', JSON.stringify({nombre:n, fecha:new Date().toLocaleString()})); }
 show('con'); miUbicacion();
 }
-function loginAdmin(){ if(document.getElementById('ad-pass').value===ADMIN_PASS){sessionStorage.setItem('ses_admin','1'); show('admin'); hablar("Hola Katherine. Ya estoy lista para avisarte de las recargas.");} else alert('❌ Contraseña incorrecta'); }
+function loginAdmin(){ if(document.getElementById('ad-pass').value===ADMIN_PASS){sessionStorage.setItem('ses_admin','1'); show('admin');} else alert('❌ Contraseña incorrecta'); }
 function salir(t){sessionStorage.removeItem('ses_'+t); show(t);}
 document.getElementById('recarga-foto')?.addEventListener('change',function(e){let f=e.target.files[0]; if(!f) return; let r=new FileReader(); r.onload=ev=>{fotoBase64=ev.target.result;}; r.readAsDataURL(f);});
 function enviarRecarga(){
@@ -269,10 +292,11 @@ if(r.estado!=='Pendiente'){alert('Ya fue revisada');return;}
 if(!confirm(`¿Aprobar $${r.monto} para ${r.nombre}?`)) return;
 let saldoActual=parseFloat(localStorage.getItem('saldo_'+r.tel)||'0');
 localStorage.setItem('saldo_'+r.tel,String(saldoActual+r.monto)); r.estado='Aprobada'; set('xochi_recargas',recs);
+if(intervaloVoz) clearInterval(intervaloVoz);
 hablar(`Listo. Recarga de ${r.monto} pesos aprobada para ${r.nombre}.`);
 alert(`✅ Aprobada. Saldo de ${r.nombre} ahora $${saldoActual+r.monto}`); render();
 }
-function rechazarRecarga(id){let recs=get('xochi_recargas'); let r=recs.find(x=>x.id===id); if(r && confirm('¿Rechazar?')){r.estado='Rechazada'; set('xochi_recargas',recs); hablar("Recarga rechazada."); render();}}
+function rechazarRecarga(id){let recs=get('xochi_recargas'); let r=recs.find(x=>x.id===id); if(r && confirm('¿Rechazar?')){r.estado='Rechazada'; set('xochi_recargas',recs); if(intervaloVoz) clearInterval(intervaloVoz); hablar("Recarga rechazada."); render();}}
 function descargarExcel(){
   let pedidos=get('xochi_pedidos');
   let regs=get('xochi_conductores_reg');
