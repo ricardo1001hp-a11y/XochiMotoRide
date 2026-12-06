@@ -15,7 +15,7 @@
 <div id="adm" class="card" style="display:none"><h3>Tu Ganancia</h3><div id="adminData">Cargando...</div><button onclick="verAdmin()">🔄 Actualizar Admin</button></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-let API = location.origin + '/api';
+let API = 'https://xochimotoride.onrender.com/api';
 let miLat=19.262, miLng=-99.103, map, markers=[];
 function show(t){ ['pas','con','adm'].forEach(x=>document.getElementById(x).style.display=x===t?'block':'none'); ['t1','t2','t3'].forEach((x,i)=>document.getElementById(x).classList.toggle('act', ['pas','con','adm'][i]===t)); if(t==='adm') verAdmin(); }
 map=L.map('map').setView([19.262,-99.103],14); L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
