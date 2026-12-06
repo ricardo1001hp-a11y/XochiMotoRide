@@ -52,6 +52,8 @@ img.comp{width:100%;border-radius:10px;margin-top:8px}
 <input id="p-origen" placeholder="Origen - tu ubicación GPS" readonly>
 <input id="p-destino" placeholder="Destino - escribe cualquier lugar" oninput="buscarLugares(this.value)">
 <div id="sugerencias"></div>
+<button class="btn btnBlue" type="button" onclick="activarMarcador()">📍 Poner marcador de mi destino en el mapa - Pícale y arrástralo</button>
+<p class="small" id="msg-marcador">O escribe tu destino arriba, o usa el marcador para más exactitud.</p>
 <button class="btn" type="button" onclick="calcularTarifa()">💰 Calcular tarifa real</button>
 <div id="p-tarifa"></div>
 <button class="btn" type="button" onclick="pedir()">📍 PEDIR MOTOTAXI</button>
@@ -98,7 +100,7 @@ img.comp{width:100%;border-radius:10px;margin-top:8px}
 
 <script>
 const ADMIN_PASS="Katherine1102$";
-const ADMIN_CLABE="TU_CLABE_AQUI_18_DIGITOS";
+const ADMIN_CLABE="722969010888256582";
 const ADMIN_BANCO="Tu banco - ej. BBVA / Azteca / Nu";
 const ADMIN_NOMBRE="MotoRide - Katherine";
 const TARIFA_BASE=8, TARIFA_KM=3, TARIFA_MINUTO=0.5, TARIFA_MINIMA=12;
@@ -107,6 +109,7 @@ let map=L.map('map').setView([19.2619,-99.1033],14);
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(map);
 let markers=[], rutaLine=null, miLat=null, miLng=null, lastPedidosCount=0, kmActual=0, minutosActual=0, totalActual=0, destinoLat=null, destinoLng=null, buscando=null, fotoBase64='', ineBase64='';
 let origenLat=null, origenLng=null;
+let marcadorDestino=null, modoMarcador=false;
 function get(k){try{return JSON.parse(localStorage.getItem(k)||'[]')}catch(e){return[]}}
 function set(k,v){localStorage.setItem(k,JSON.stringify(v)); try{new BroadcastChannel('xochi').postMessage('update')}catch(e){}}
 function getSaldo(){return parseFloat(localStorage.getItem('saldo_'+(localStorage.getItem('pas_tel')||''))||'0')}
@@ -137,8 +140,53 @@ function elegirLugarReal(nombre, lat, lng){
   document.getElementById('p-destino').value=nombre;
   document.getElementById('sugerencias').innerHTML='';
   if(rutaLine) map.removeLayer(rutaLine);
-  let mk=L.marker([destinoLat,destinoLng]).addTo(map).bindPopup('📍 Destino: '+nombre).openPopup(); markers.push(mk);
+  if(marcadorDestino) map.removeLayer(marcadorDestino);
+  marcadorDestino=L.marker([destinoLat,destinoLng],{draggable:true}).addTo(map).bindPopup('📍 Destino: '+nombre+' - Arrástrame para ajustar').openPopup();
+  marcadorDestino.on('dragend', function(){
+    let pos=marcadorDestino.getLatLng(); destinoLat=pos.lat; destinoLng=pos.lng;
+    actualizarNombreDestino(pos.lat, pos.lng); calcularTarifa();
+  });
+  markers.push(marcadorDestino);
   calcularTarifa();
+}
+
+// MARCADOR DE DESTINO QUE SE PUEDE ARRASTRAR
+function activarMarcador(){
+  modoMarcador=true;
+  let el=document.getElementById('msg-marcador');
+  el.innerHTML='🟢 <b>Modo marcador activado.</b> Ahora PÍCALE al mapa donde quieres que te lleven, y luego ARRASTRA el marcador con el dedo para acercarlo a tu puerta.';
+  el.style.color='#facc15';
+  alert('📍 Ahora pícale al mapa donde quieres tu destino.\nDespués puedes arrastrar el marcador para acercarlo más.');
+}
+map.on('click', function(e){
+  if(!modoMarcador) return;
+  ponerMarcadorDestino(e.latlng.lat, e.latlng.lng);
+});
+function ponerMarcadorDestino(lat, lng){
+  destinoLat=lat; destinoLng=lng;
+  if(marcadorDestino) map.removeLayer(marcadorDestino);
+  if(rutaLine) map.removeLayer(rutaLine);
+  marcadorDestino=L.marker([lat,lng],{draggable:true}).addTo(map).bindPopup('📍 Tu destino aquí - Arrástrame').openPopup();
+  document.getElementById('msg-marcador').innerHTML='✅ Marcador puesto. Puedes <b>arrastrarlo</b> para acercarlo más. Calculando...';
+  marcadorDestino.on('dragend', function(){
+    let pos=marcadorDestino.getLatLng();
+    destinoLat=pos.lat; destinoLng=pos.lng;
+    actualizarNombreDestino(pos.lat, pos.lng);
+    calcularTarifa();
+  });
+  actualizarNombreDestino(lat, lng);
+  calcularTarifa();
+}
+async function actualizarNombreDestino(lat, lng){
+  try{
+    let r=await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`);
+    let j=await r.json();
+    if(j.display_name){
+      let nombreCorto=j.display_name.split(',').slice(0,3).join(',');
+      document.getElementById('p-destino').value=nombreCorto;
+      document.getElementById('msg-marcador').innerHTML='📍 Destino: '+nombreCorto+'<br>Puedes seguir arrastrando el marcador para ajustarlo.';
+    }
+  }catch(e){ document.getElementById('p-destino').value='Punto en el mapa'; }
 }
 function usarTextoLibre(){
   let q=document.getElementById('p-destino').value;
@@ -157,15 +205,13 @@ function miUbicacion(){
   },()=>{alert('Activa el GPS y dale PERMITIR');},{enableHighAccuracy:true,timeout:10000,maximumAge:0});
   navigator.geolocation.watchPosition(pos=>{miLat=pos.coords.latitude; miLng=pos.coords.longitude; let d=JSON.parse(localStorage.getItem('con_datos')||'{}'); if(d.nombre && sessionStorage.getItem('ses_con')){let cons=get('xochi_conductores'); let me=cons.find(c=>c.nombre===d.nombre); if(me){me.lat=miLat; me.lng=miLng; set('xochi_conductores',cons);}}},()=>{},{enableHighAccuracy:true});
 }
-
-// PASAJERO - TELEFONO UNICO
 function loginPas(){
 let n=document.getElementById('pl-nombre').value.trim(), t=document.getElementById('pl-tel').value.trim();
 if(!n||!t||t.length<8){alert('Pon nombre y teléfono');return;}
 let regs=get('xochi_pasajeros');
 let existe=regs.find(r=>r.tel===t);
 if(existe && existe.nombre.toLowerCase()!==n.toLowerCase()){
-  alert(`❌ Este teléfono ya está registrado con el nombre: ${existe.nombre}\nNo puedes registrar otra persona con el mismo número. Si eres tú, escribe tu nombre como lo registraste la primera vez.`);
+  alert(`❌ Este teléfono ya está registrado con el nombre: ${existe.nombre}\nNo puedes registrar otra persona con el mismo número.`);
   return;
 }
 if(!existe){ regs.push({nombre:n,tel:t,fecha:new Date().toLocaleString()}); set('xochi_pasajeros',regs); }
@@ -173,8 +219,6 @@ localStorage.setItem('pas_nombre',n); localStorage.setItem('pas_tel',t); session
 document.getElementById('pas-nombre-show').innerText=n; document.getElementById('pas-tel-show').innerText='Tel: '+t;
 show('pas'); miUbicacion();
 }
-
-// CONDUCTOR - CURP UNICO + INE
 document.getElementById('cl-ine')?.addEventListener('change',function(e){let f=e.target.files[0]; if(!f) return; let r=new FileReader(); r.onload=ev=>{ineBase64=ev.target.result;}; r.readAsDataURL(f);});
 function loginCon(){
 let n=document.getElementById('cl-nombre').value.trim(), p=document.getElementById('cl-placa').value.trim(), m=document.getElementById('cl-modelo').value.trim(), c=document.getElementById('cl-curp').value.trim().toUpperCase(), cl=document.getElementById('cl-clabe').value.trim();
@@ -182,7 +226,6 @@ if(!n||!p||!m){alert('Falta nombre, placa o modelo');return;}
 if(!/^[A-Z]{4}[0-9]{6}[HM][A-Z]{5}[0-9A-Z]{2}$/.test(c)){alert('CURP inválida');return;}
 if(!/^\d{18}$/.test(cl)){alert('CLABE inválida, 18 dígitos');return;}
 if(!ineBase64 && !JSON.parse(localStorage.getItem('con_datos')||'{}').ine){
-  // Si ya estaba registrado y vuelve a entrar, le pide INE solo si no tiene
   let regs=get('xochi_conductores_reg');
   let ya=regs.find(r=>r.curp===c);
   if(!ya){ alert('⚠️ Sube la foto de tu INE, es obligatoria'); return; }
@@ -202,7 +245,6 @@ show('con'); miUbicacion();
 }
 function loginAdmin(){ if(document.getElementById('ad-pass').value===ADMIN_PASS){sessionStorage.setItem('ses_admin','1'); show('admin');} else alert('❌ Contraseña incorrecta'); }
 function salir(t){sessionStorage.removeItem('ses_'+t); show(t);}
-
 document.getElementById('recarga-foto')?.addEventListener('change',function(e){let f=e.target.files[0]; if(!f) return; let r=new FileReader(); r.onload=ev=>{fotoBase64=ev.target.result;}; r.readAsDataURL(f);});
 function enviarRecarga(){
 let monto=parseFloat(document.getElementById('recarga-monto').value), folio=document.getElementById('recarga-folio').value.trim();
@@ -218,8 +260,6 @@ let saldoActual=parseFloat(localStorage.getItem('saldo_'+r.tel)||'0');
 localStorage.setItem('saldo_'+r.tel,String(saldoActual+r.monto)); r.estado='Aprobada'; set('xochi_recargas',recs); alert(`✅ Aprobada. Saldo de ${r.nombre} ahora $${saldoActual+r.monto}`); render();
 }
 function rechazarRecarga(id){let recs=get('xochi_recargas'); let r=recs.find(x=>x.id===id); if(r && confirm('¿Rechazar?')){r.estado='Rechazada'; set('xochi_recargas',recs); render();}}
-
-// EXCEL DEL DIA - PARA PAGAR CONDUCTORES
 function descargarExcel(){
   let pedidos=get('xochi_pedidos');
   let regs=get('xochi_conductores_reg');
@@ -232,7 +272,6 @@ function descargarExcel(){
     totalPagar+=total;
     rows.push([con.nombre, con.curp, viajes.length, con.clabe, total, hoy]);
   });
-  // Si hay conductor con viajes pero no en registro, agregarlo
   pedidos.filter(p=>p.estado==='Terminado' && !regs.find(r=>r.nombre===p.conductorNombre)).forEach(p=>{
     rows.push([p.conductorNombre, 'SIN REGISTRO', 1, 'SIN CLABE', p.conductor, hoy]);
   });
@@ -241,9 +280,8 @@ function descargarExcel(){
   let blob=new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8;"});
   let a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=`Pagos_Conductores_${new Date().toISOString().slice(0,10)}.csv`;
   a.click();
-  alert(`✅ Excel descargado.\nTotal a transferir hoy a conductores: $${totalPagar}\nÁbrelo en Excel, ya viene con CLABE y total listo para que copies y transfieras.`);
+  alert(`✅ Excel descargado.\nTotal a transferir hoy a conductores: $${totalPagar}`);
 }
-
 async function calcularTarifa(){
   let d=document.getElementById('p-destino').value.trim();
   if(origenLat===null || origenLng===null){alert('Primero dale a "Usar mi ubicación GPS"'); miUbicacion(); return;}
@@ -280,7 +318,7 @@ if(!o||!d){alert('Pon origen y destino');return;}
 if(!totalActual || kmActual===0){alert('Primero calcula la tarifa'); calcularTarifa(); return;}
 if(getSaldo()<totalActual){alert(`Saldo insuficiente. Tienes $${getSaldo()} y cuesta $${totalActual}`);return;}
 let pedidos=get('xochi_pedidos');
-pedidos.unshift({id:Date.now(),nombre:n,tel:t,origen:o,destino:d,km:kmActual.toFixed(2),minutos:minutosActual,total:totalActual,admin:Math.round(totalActual*COMISION_ADMIN),conductor:totalActual-Math.round(totalActual*COMISION_ADMIN),estado:'Buscando conductor',fecha:new Date().toLocaleTimeString(),conductorNombre:''});
+pedidos.unshift({id:Date.now(),nombre:n,tel:t,origen:o,destino:d,km:kmActual.toFixed(2),minutos:minutosActual,total:totalActual,admin:Math.round(totalActual*COMISION_ADMIN),conductor:totalActual-Math.round(totalActual*COMISION_ADMIN),estado:'Buscando conductor',fecha:new Date().toLocaleTimeString(),conductorNombre:'',destLat:destinoLat,destLng:destinoLng});
 set('xochi_pedidos',pedidos); alert(`✅ Pedido enviado! Total $${totalActual}`); render();
 }
 let libre=false;
