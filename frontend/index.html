@@ -4,7 +4,6 @@
 <title>MotoRide</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<!-- SOLO AGREGADO FIREBASE - NO SE MOVIO NADA MAS -->
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
 <style>
@@ -35,12 +34,10 @@ img.comp{width:100%;border-radius:10px;margin-top:8px}
 <button id="t-admin" type="button" onclick="show('admin')">Admin</button>
 </div>
 <div id="map"></div>
-
 <div id="pas-login" class="card"><h3>🧍 Pasajero</h3>
 <input id="pl-nombre" placeholder="Tu nombre completo"><input id="pl-tel" placeholder="Tu teléfono" type="tel">
 <button class="btn" type="button" onclick="loginPas()">Entrar como Pasajero</button>
 <p class="small">⚠️ Un teléfono solo puede ser de una persona.</p></div>
-
 <div id="pas" class="card" style="display:none">
 <h3>🧍 Hola, <span id="pas-nombre-show"></span></h3>
 <div class="tarjeta"><div>💳 TARJETA VIRTUAL MOTORIDE</div><div style="font-size:26px;font-weight:900" id="saldo-show">$0 MXN</div><div class="small" id="pas-tel-show"></div></div>
@@ -66,7 +63,6 @@ img.comp{width:100%;border-radius:10px;margin-top:8px}
 <div id="p-mis-pedidos"></div><div id="p-conductor-vivo"></div>
 <button class="btn btnRed" type="button" onclick="salir('pas')">Cerrar sesión</button>
 </div>
-
 <div id="con-login" class="card" style="display:none"><h3>🏍️ Conductor</h3>
 <input id="cl-nombre" placeholder="Nombre completo"><input id="cl-placa" placeholder="Placa de moto"><input id="cl-modelo" placeholder="Modelo de moto">
 <input id="cl-curp" placeholder="CURP - 18 caracteres" maxlength="18" style="text-transform:uppercase">
@@ -75,7 +71,6 @@ img.comp{width:100%;border-radius:10px;margin-top:8px}
 <input id="cl-ine" type="file" accept="image/*">
 <button class="btn btn2" type="button" onclick="loginCon()">Entrar como Conductor</button>
 <p class="small">⚠️ Un CURP solo puede ser de un conductor.</p></div>
-
 <div id="con" class="card" style="display:none">
 <h3>🏍️ Conductor - <span id="con-nombre-show"></span></h3>
 <p class="small" id="con-datos"></p>
@@ -86,11 +81,9 @@ img.comp{width:100%;border-radius:10px;margin-top:8px}
 <div id="c-pedidos"></div>
 <button class="btn btnRed" type="button" onclick="salir('con')">Cerrar sesión</button>
 </div>
-
 <div id="admin-login" class="card" style="display:none"><h3>⚙️ Admin</h3>
 <input id="ad-pass" type="password" placeholder="Contraseña maestra">
 <button class="btn" type="button" onclick="loginAdmin()">Entrar</button></div>
-
 <div id="admin" class="card" style="display:none"><h3>⚙️ Panel del dueño</h3>
 <button class="btn btnBlue" type="button" onclick="activarNotificaciones()">🔔 PASO 1 - Activar voz y notificaciones - PÍCALE AQUÍ</button>
 <button class="btn btn2" type="button" onclick="probarVoz()">🔊 PASO 2 - Probar voz - Debe hablar ahora</button>
@@ -107,9 +100,7 @@ img.comp{width:100%;border-radius:10px;margin-top:8px}
 <div id="a-lista"></div>
 <button class="btn btnRed" type="button" onclick="salir('admin')">Cerrar sesión</button>
 <button class="btn" type="button" onclick="borrarTodo()">🧹 Borrar todo</button></div>
-
 <script>
-// ===== SOLO AGREGADO FIREBASE - INICIO =====
 const firebaseConfig = {
   apiKey: "AIzaSyBF83gyyfg7DtWAnKzUuckt7J-AynxM7GU",
   authDomain: "motoride-8bfd0.firebaseapp.com",
@@ -123,28 +114,17 @@ const db = firebase.firestore();
 let firebaseListo = true;
 let escribiendoFirebase = false;
 let leyendoFirebase = false;
-// Cuando cambia algo en este celular, lo sube a Firebase para que le llegue al otro celular
 function subirAFirebase(clave, valor){
   if(!firebaseListo || escribiendoFirebase) return;
   try{
-    let mapa = {
-      'xochi_recargas': 'recargas',
-      'xochi_pedidos': 'pedidos',
-      'xochi_conductores': 'conductores_libres',
-      'xochi_pasajeros': 'pasajeros',
-      'xochi_conductores_reg': 'conductores_reg'
-    };
+    let mapa = { 'xochi_recargas': 'recargas','xochi_pedidos': 'pedidos','xochi_conductores': 'conductores_libres','xochi_pasajeros': 'pasajeros','xochi_conductores_reg': 'conductores_reg' };
     let coleccion = mapa[clave];
     if(!coleccion) return;
-    // Guardamos toda la lista en un solo documento "lista" para no romper tu logica
-    db.collection(coleccion).doc('lista').set({ datos: JSON.stringify(valor), actualizado: new Date() }).catch(e=>{});
-    // Tambien saldo por telefono
-    if(clave==='xochi_recargas'){
-      // Si hay una recarga aprobada, no tocamos saldo aqui, el saldo se sincroniza abajo
-    }
+    let copia = JSON.parse(JSON.stringify(valor));
+    if(Array.isArray(copia)){ copia.forEach(x=>{ if(x.foto) x.foto = 'foto-local'; if(x.ine) x.ine = 'ine-local'; }); }
+    db.collection(coleccion).doc('lista').set({ datos: JSON.stringify(copia), actualizado: new Date() }).catch(e=>{ console.log('Error firebase', e); });
   }catch(e){}
 }
-// Cuando cambia algo en Firebase (otro celular), lo baja a este celular
 function escucharFirebase(){
   let claves = ['recargas','pedidos','conductores_libres','pasajeros','conductores_reg'];
   let mapaInv = { 'recargas':'xochi_recargas','pedidos':'xochi_pedidos','conductores_libres':'xochi_conductores','pasajeros':'xochi_pasajeros','conductores_reg':'xochi_conductores_reg' };
@@ -158,10 +138,22 @@ function escucharFirebase(){
         let claveLocal = mapaInv[col];
         let actual = localStorage.getItem(claveLocal);
         let actualStr = actual || '[]';
-        if(actualStr === d.datos) return; // ya lo tengo, no hacer loop
+        if(actualStr === d.datos) return;
         leyendoFirebase = true;
-        localStorage.setItem(claveLocal, d.datos);
-        // Si es recarga nueva pendiente y soy admin, avisar con voz
+        // No borrar foto local si Firebase trae 'foto-local'
+        if(col==='recargas' || col==='conductores_reg'){
+          let viejas = JSON.parse(actualStr||'[]');
+          lista.forEach(n=>{
+            let vieja = viejas.find(v=>v.id===n.id || v.curp===n.curp);
+            if(vieja){
+              if(n.foto==='foto-local' && vieja.foto && vieja.foto!=='foto-local') n.foto = vieja.foto;
+              if(n.ine==='ine-local' && vieja.ine && vieja.ine!=='ine-local') n.ine = vieja.ine;
+            }
+          });
+          localStorage.setItem(claveLocal, JSON.stringify(lista));
+        } else {
+          localStorage.setItem(claveLocal, d.datos);
+        }
         if(col==='recargas' && sessionStorage.getItem('ses_admin')){
           let viejas = JSON.parse(actualStr||'[]');
           let nuevas = lista.filter(n=> !viejas.find(v=>v.id===n.id) && n.estado==='Pendiente');
@@ -171,7 +163,6 @@ function escucharFirebase(){
           }
         }
         if(col==='pedidos' && sessionStorage.getItem('ses_con')){
-          // timbre para conductor cuando llega pedido nuevo
           if(document.getElementById('sonido') && document.getElementById('sonido').checked) timbre();
         }
         render();
@@ -179,7 +170,6 @@ function escucharFirebase(){
       }catch(e){ leyendoFirebase=false; }
     });
   });
-  // Saldos tambien por Firebase
   db.collection('saldos').onSnapshot(snap=>{
     snap.forEach(doc=>{
       let tel = doc.id;
@@ -193,7 +183,6 @@ function escucharFirebase(){
   });
 }
 try{ escucharFirebase(); }catch(e){}
-// ===== SOLO AGREGADO FIREBASE - FIN =====
 const ADMIN_PASS="Katherine1102$";
 const ADMIN_CLABE="722969010888256582";
 const ADMIN_BANCO="Tu banco - ej. BBVA / Azteca / Nu";
@@ -214,8 +203,23 @@ function show(t){['pas','con','admin'].forEach(x=>{let l=document.getElementById
 function timbre(){try{let ctx=new (window.AudioContext||window.webkitAudioContext)(); for(let i=0;i<3;i++){let o=ctx.createOscillator(),g=ctx.createGain();o.connect(g);g.connect(ctx.destination);o.frequency.value=880;g.gain.setValueAtTime(0.3,ctx.currentTime+i*0.4);o.start(ctx.currentTime+i*0.4);o.stop(ctx.currentTime+i*0.4+0.3);}}catch(e){}}
 function timbreAdmin(){try{let ctx=new (window.AudioContext||window.webkitAudioContext)(); for(let i=0;i<5;i++){let o=ctx.createOscillator(),g=ctx.createGain();o.connect(g);g.connect(ctx.destination);o.frequency.value=i%2==0?880:1200;g.gain.setValueAtTime(0.4,ctx.currentTime+i*0.3);o.start(ctx.currentTime+i*0.3);o.stop(ctx.currentTime+i*0.3+0.25);}}catch(e){}}
 function copiarClabe(){if(navigator.clipboard) navigator.clipboard.writeText(ADMIN_CLABE).then(()=>alert('✅ CLABE copiada')); else alert('CLABE: '+ADMIN_CLABE);}
-
-// VOZ CORREGIDA - DESBLOQUEO OBLIGATORIO POR EL CELULAR
+function comprimirFoto(file, callback){
+  let img = new Image();
+  let url = URL.createObjectURL(file);
+  img.onload = ()=>{
+    let canvas = document.createElement('canvas');
+    let max = 600;
+    let w = img.width, h = img.height;
+    if(w > max){ h = h * max / w; w = max; }
+    if(h > max){ w = w * max / h; h = max; }
+    canvas.width = w; canvas.height = h;
+    canvas.getContext('2d').drawImage(img,0,0,w,h);
+    URL.revokeObjectURL(url);
+    callback(canvas.toDataURL('image/jpeg', 0.5));
+  };
+  img.onerror = ()=>{ let r=new FileReader(); r.onload=ev=>callback(ev.target.result); r.readAsDataURL(file); };
+  img.src = url;
+}
 function hablar(texto){
   let check=document.getElementById('voz-activa');
   if(check && !check.checked) return;
@@ -265,7 +269,6 @@ function notificarAdmin(titulo, mensaje, voz){
     intervaloVoz=setInterval(()=>{ let recs=get('xochi_recargas'); if(recs.filter(r=>r.estado==='Pendiente').length===0){ clearInterval(intervaloVoz); return; } hablar(voz); }, 8000);
   }
 }
-
 async function buscarLugares(q){
   let box=document.getElementById('sugerencias');
   if(!q||q.length<3){box.innerHTML='';return;}
@@ -342,7 +345,7 @@ localStorage.setItem('pas_nombre',n); localStorage.setItem('pas_tel',t); session
 document.getElementById('pas-nombre-show').innerText=n; document.getElementById('pas-tel-show').innerText='Tel: '+t;
 show('pas'); miUbicacion();
 }
-document.getElementById('cl-ine')?.addEventListener('change',function(e){let f=e.target.files[0]; if(!f) return; let r=new FileReader(); r.onload=ev=>{ineBase64=ev.target.result;}; r.readAsDataURL(f);});
+document.getElementById('cl-ine')?.addEventListener('change',function(e){let f=e.target.files[0]; if(!f) return; comprimirFoto(f, function(base64){ ineBase64=base64; alert('✅ INE lista, ya es chiquita'); });});
 function loginCon(){
 let n=document.getElementById('cl-nombre').value.trim(), p=document.getElementById('cl-placa').value.trim(), m=document.getElementById('cl-modelo').value.trim(), c=document.getElementById('cl-curp').value.trim().toUpperCase(), cl=document.getElementById('cl-clabe').value.trim();
 if(!n||!p||!m){alert('Falta nombre, placa o modelo');return;}
@@ -363,7 +366,7 @@ show('con'); miUbicacion();
 }
 function loginAdmin(){ if(document.getElementById('ad-pass').value===ADMIN_PASS){sessionStorage.setItem('ses_admin','1'); show('admin');} else alert('❌ Contraseña incorrecta'); }
 function salir(t){sessionStorage.removeItem('ses_'+t); show(t);}
-document.getElementById('recarga-foto')?.addEventListener('change',function(e){let f=e.target.files[0]; if(!f) return; let r=new FileReader(); r.onload=ev=>{fotoBase64=ev.target.result;}; r.readAsDataURL(f);});
+document.getElementById('recarga-foto')?.addEventListener('change',function(e){let f=e.target.files[0]; if(!f) return; comprimirFoto(f, function(base64){ fotoBase64=base64; alert('✅ Foto lista, ya es chiquita, ahora sí va a subir con datos'); });});
 function enviarRecarga(){
 let monto=parseFloat(document.getElementById('recarga-monto').value), folio=document.getElementById('recarga-folio').value.trim();
 if(!monto||monto<=0){alert('Pon el monto');return;} if(!folio){alert('Pon el folio');return;} if(!fotoBase64){alert('Sube foto del comprobante');return;}
@@ -375,8 +378,7 @@ let recs=get('xochi_recargas'); let r=recs.find(x=>x.id===id); if(!r) return;
 if(r.estado!=='Pendiente'){alert('Ya fue revisada');return;}
 if(!confirm(`¿Aprobar $${r.monto} para ${r.nombre}?`)) return;
 let saldoActual=parseFloat(localStorage.getItem('saldo_'+r.tel)||'0');
-localStorage.setItem('saldo_'+r.tel,String(saldoActual+r.monto)); 
-// SOLO AGREGADO: subir saldo a Firebase para que le llegue al pasajero en otro celular
+localStorage.setItem('saldo_'+r.tel,String(saldoActual+r.monto));
 try{ db.collection('saldos').doc(r.tel).set({saldo: saldoActual+r.monto, nombre: r.nombre}); }catch(e){}
 r.estado='Aprobada'; set('xochi_recargas',recs);
 if(intervaloVoz) clearInterval(intervaloVoz);
@@ -451,8 +453,7 @@ function terminarViaje(id){
 let ps=get('xochi_pedidos'); let p=ps.find(x=>x.id===id); if(!p) return;
 let saldo=parseFloat(localStorage.getItem('saldo_'+p.tel)||'0');
 if(saldo<p.total){alert('Pasajero sin saldo');return;}
-localStorage.setItem('saldo_'+p.tel,String(saldo-p.total)); 
-// SOLO AGREGADO: subir saldo descontado a Firebase
+localStorage.setItem('saldo_'+p.tel,String(saldo-p.total));
 try{ db.collection('saldos').doc(p.tel).set({saldo: saldo-p.total}); }catch(e){}
 p.estado='Terminado'; set('xochi_pedidos',ps);
 alert(`✅ Viaje terminado. Se cobró $${p.total}. Tu ganancia: $${p.conductor}`); render();
