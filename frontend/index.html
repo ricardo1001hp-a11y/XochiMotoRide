@@ -10,15 +10,15 @@ header{padding:12px;text-align:center;background:#16a34a;font-weight:900;font-si
 .tabs{display:flex;gap:8px;padding:10px}
 .tabs button{flex:1;padding:12px;border:0;border-radius:12px;font-weight:800;background:#1e293b;color:#fff}
 .tabs button.active{background:#22c55e;color:#000}
-#map{height:300px;margin:0 10px;border-radius:14px}
+#map{height:320px;margin:0 10px;border-radius:14px}
 .card{background:#1e293b;margin:10px;padding:12px;border-radius:14px}
 input{width:100%;padding:12px;margin:6px 0;border-radius:10px;border:0;box-sizing:border-box;font-size:16px}
 .btn{width:100%;padding:14px;border:0;border-radius:12px;font-weight:900;font-size:17px;background:#22c55e;margin-top:8px}
-.btn2{background:#facc15;color:#000}
-.btnRed{background:#ef4444}
-.small{font-size:13px;opacity:.85}
-.item{background:#0f172a;padding:10px;border-radius:10px;margin-top:8px}
+.btn2{background:#facc15;color:#000}.btnRed{background:#ef4444}.btnBlue{background:#38bdf8;color:#000}
+.small{font-size:13px;opacity:.85}.item{background:#0f172a;padding:10px;border-radius:10px;margin-top:8px}
 .price{background:#fef08a;color:#000;padding:10px;border-radius:10px;font-weight:900;margin-top:8px;text-align:center}
+.tarjeta{background:linear-gradient(135deg,#16a34a,#0ea5e9);padding:16px;border-radius:16px;margin-top:8px}
+.sug{background:#fff;color:#000;padding:10px;border-radius:8px;margin-top:2px;cursor:pointer}
 </style></head><body>
 <header>🛵 XochiMotoRide - Xochimilco</header>
 <div class="tabs">
@@ -28,182 +28,174 @@ input{width:100%;padding:12px;margin:6px 0;border-radius:10px;border:0;box-sizin
 </div>
 <div id="map"></div>
 
-<!-- PASAJERO LOGIN -->
-<div id="pas-login" class="card">
-<h3>🧍 Iniciar sesión - Pasajero</h3>
-<input id="pl-nombre" placeholder="Tu nombre completo">
-<input id="pl-tel" placeholder="Tu número de teléfono" type="tel">
-<button class="btn" type="button" onclick="loginPas()">Entrar como Pasajero</button>
-<p class="small">Solo con nombre y teléfono. Se guarda para no escribirlo cada vez.</p>
-</div>
+<div id="pas-login" class="card"><h3>🧍 Pasajero</h3>
+<input id="pl-nombre" placeholder="Tu nombre completo"><input id="pl-tel" placeholder="Tu teléfono" type="tel">
+<button class="btn" type="button" onclick="loginPas()">Entrar como Pasajero</button></div>
+
 <div id="pas" class="card" style="display:none">
-<h3>🧍 Pasajero - <span id="pas-nombre-show"></span></h3>
-<p class="small" id="pas-ubicacion">📍 Buscando tu ubicación actual...</p>
+<h3>🧍 Hola, <span id="pas-nombre-show"></span></h3>
+<div class="tarjeta"><div>💳 TARJETA VIRTUAL XOCHIMOTO</div><div style="font-size:26px;font-weight:900" id="saldo-show">$0 MXN</div><div class="small" id="pas-tel-show"></div><div class="small">Recarga por transferencia para pagar tus viajes</div></div>
+<input id="recarga-monto" type="number" placeholder="Monto a recargar - ej. 100">
+<input id="recarga-folio" placeholder="Folio de transferencia">
+<button class="btn btnBlue" type="button" onclick="recargar()">💳 Recargar saldo</button>
+<p class="small" id="clabe-recarga">Para recargar transfiere a la CLABE que te dé el Admin y pon tu folio aquí. Tu saldo se acredita al instante.</p>
+<p class="small" id="pas-ubicacion">📍 Buscando tu ubicación...</p>
 <input id="p-origen" placeholder="Origen - tu ubicación actual">
-<input id="p-destino" placeholder="Destino - ej. Mercado de Xochimilco">
+<input id="p-destino" placeholder="Destino - escribe y elige un lugar" oninput="buscarLugares(this.value)">
+<div id="sugerencias"></div>
 <button class="btn" type="button" onclick="calcularTarifa()">💰 Calcular tarifa</button>
 <div id="p-tarifa"></div>
-<button class="btn" type="button" onclick="pedir()">📍 PEDIR MOTOTAXI - $3 / km</button>
-<p class="small">Tarifa: $3 por km. Admin 20% / Conductor 80%</p>
+<button class="btn" type="button" onclick="pedir()">📍 PEDIR MOTOTAXI</button>
 <div id="p-mis-pedidos"></div>
+<div id="p-conductor-vivo"></div>
 <button class="btn btnRed" type="button" onclick="salir('pas')">Cerrar sesión</button>
 </div>
 
-<!-- CONDUCTOR LOGIN -->
-<div id="con-login" class="card" style="display:none">
-<h3>🏍️ Iniciar sesión - Conductor</h3>
-<input id="cl-nombre" placeholder="Nombre completo">
-<input id="cl-placa" placeholder="Placa de la moto - ej. ABC123">
-<input id="cl-modelo" placeholder="Modelo de moto - ej. Italika 150 2023">
+<div id="con-login" class="card" style="display:none"><h3>🏍️ Conductor</h3>
+<input id="cl-nombre" placeholder="Nombre completo"><input id="cl-placa" placeholder="Placa de moto"><input id="cl-modelo" placeholder="Modelo de moto - ej. Italika 150">
 <input id="cl-curp" placeholder="CURP - 18 caracteres" maxlength="18" style="text-transform:uppercase">
+<input id="cl-clabe" placeholder="CLABE interbancaria - 18 dígitos" maxlength="18" inputmode="numeric">
 <button class="btn btn2" type="button" onclick="loginCon()">Entrar como Conductor</button>
-<p class="small">Obligatorio: Nombre + Placa + Modelo + CURP de 18 caracteres.</p>
-</div>
+<p class="small">Se pide CLABE para hacerte tus transferencias del día.</p></div>
+
 <div id="con" class="card" style="display:none">
 <h3>🏍️ Conductor - <span id="con-nombre-show"></span></h3>
 <p class="small" id="con-datos"></p>
+<div class="price" id="con-resumen">Hoy: 0 viajes | Ganancia hoy: $0</div>
 <button class="btn btn2" type="button" onclick="toggleLibre()">🟢 PONERME LIBRE / OCUPADO</button>
 <p class="small" id="c-msg">Estado: Desconectado</p>
-<label><input type="checkbox" id="sonido" checked> 🔔 Activar timbre de pedidos</label>
+<label><input type="checkbox" id="sonido" checked> 🔔 Timbre de pedidos</label>
 <div id="c-pedidos"></div>
 <button class="btn btnRed" type="button" onclick="salir('con')">Cerrar sesión</button>
 </div>
 
-<!-- ADMIN LOGIN -->
-<div id="admin-login" class="card" style="display:none">
-<h3>⚙️ Admin - Solo dueño</h3>
+<div id="admin-login" class="card" style="display:none"><h3>⚙️ Admin</h3>
 <input id="ad-pass" type="password" placeholder="Contraseña maestra">
-<button class="btn" type="button" onclick="loginAdmin()">Entrar como Admin</button>
-<p class="small">Contraseña actual: XOCHI2026</p>
-</div>
-<div id="admin" class="card" style="display:none">
-<h3>⚙️ Admin - Panel del dueño</h3>
-<div id="a-resumen"></div>
-<div id="a-lista"></div>
-<button class="btn btnRed" type="button" onclick="salir('admin')">Cerrar sesión Admin</button>
-<button class="btn" type="button" onclick="borrarTodo()">🧹 Borrar todo</button>
-</div>
+<button class="btn" type="button" onclick="loginAdmin()">Entrar</button></div>
+
+<div id="admin" class="card" style="display:none"><h3>⚙️ Panel del dueño</h3>
+<div id="a-resumen"></div><div id="a-lista"></div>
+<button class="btn btnRed" type="button" onclick="salir('admin')">Cerrar sesión</button>
+<button class="btn" type="button" onclick="borrarTodo()">🧹 Borrar todo</button></div>
 
 <script>
-const ADMIN_PASS="XOCHI2026"; // CAMBIA TU CONTRASEÑA AQUÍ
+const ADMIN_PASS="Katherine1102$";
 const TARIFA_KM=3, COMISION_ADMIN=0.20;
 let map=L.map('map').setView([19.2619,-99.1033],14);
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(map);
-let markers=[], miLat=19.2619, miLng=-99.1033, lastPedidosCount=0, kmActual=0;
+let markers=[], miLat=19.2619, miLng=-99.1033, lastPedidosCount=0, kmActual=0, viajeActualId=null;
+const LUGARES=["Embarcadero Nativitas","Embarcadero Nuevo Nativitas","Mercado de Xochimilco","Parroquia San Bernardino","Centro de Xochimilco","Embarcadero Belem","Embarcadero Caltongo","Embarcadero Las Flores","Trajineras Xochimilco","Parque Ecológico Xochimilco","Deportivo Xochimilco","Prepa 1 Xochimilco","Hospital General Xochimilco","Cineteca Xochimilco","Museo Dolores Olmedo","Isla de las Muñecas","Mercado de Plantas y Flores Cuemanco","Embarcadero Cuemanco","UAM Xochimilco","Tren Ligero Xochimilco"];
 function get(k){try{return JSON.parse(localStorage.getItem(k)||'[]')}catch(e){return[]}}
 function set(k,v){localStorage.setItem(k,JSON.stringify(v)); try{new BroadcastChannel('xochi').postMessage('update')}catch(e){}}
-function show(t){
-['pas','con','admin'].forEach(x=>{
-let login=document.getElementById(x+'-login'); let main=document.getElementById(x);
-let isActive=x===t;
-if(login) login.style.display=(isActive && !sessionStorage.getItem('ses_'+x))?'block':'none';
-if(main) main.style.display=(isActive && sessionStorage.getItem('ses_'+x))?'block':'none';
-document.getElementById('t-'+x).classList.toggle('active',isActive);
-});
-render();
+function getSaldo(){return parseFloat(localStorage.getItem('saldo_'+(localStorage.getItem('pas_tel')||''))||'0')}
+function setSaldo(v){localStorage.setItem('saldo_'+localStorage.getItem('pas_tel'),String(v))}
+function show(t){['pas','con','admin'].forEach(x=>{let l=document.getElementById(x+'-login'),m=document.getElementById(x);let a=x===t; if(l) l.style.display=(a&&!sessionStorage.getItem('ses_'+x))?'block':'none'; if(m) m.style.display=(a&&sessionStorage.getItem('ses_'+x))?'block':'none'; document.getElementById('t-'+x).classList.toggle('active',a);}); render();}
+function timbre(){try{let ctx=new (window.AudioContext||window.webkitAudioContext)(); for(let i=0;i<3;i++){let o=ctx.createOscillator(),g=ctx.createGain();o.connect(g);g.connect(ctx.destination);o.frequency.value=880;g.gain.setValueAtTime(0.3,ctx.currentTime+i*0.4);o.start(ctx.currentTime+i*0.4);o.stop(ctx.currentTime+i*0.4+0.3);}}catch(e){}}
+function buscarLugares(q){
+let box=document.getElementById('sugerencias'); if(!q||q.length<2){box.innerHTML='';return;}
+let fil=LUGARES.filter(l=>l.toLowerCase().includes(q.toLowerCase()));
+box.innerHTML=fil.map(l=>`<div class="sug" onclick="elegirLugar('${l}')">📍 ${l}</div>`).join('') || `<div class="sug" onclick="elegirLugar('${q}')">📍 Usar: ${q}</div>`;
 }
-// SONIDO TIMBRE
-function timbre(){
-try{
-let ctx=new (window.AudioContext||window.webkitAudioContext)();
-for(let i=0;i<3;i++){let o=ctx.createOscillator(),g=ctx.createGain();o.connect(g);g.connect(ctx.destination);o.frequency.value=880;o.type='sine';g.gain.setValueAtTime(0.3,ctx.currentTime+i*0.4);o.start(ctx.currentTime+i*0.4);o.stop(ctx.currentTime+i*0.4+0.3);}
-}catch(e){}
-try{let a=new Audio('https://actions.google.com/sounds/v1/alarms/beep_short.ogg');a.play();}catch(e){}
-}
-// UBICACION PASAJERO
+function elegirLugar(l){document.getElementById('p-destino').value=l; document.getElementById('sugerencias').innerHTML=''; calcularTarifa();}
 function miUbicacion(){
-if(!navigator.geolocation){document.getElementById('pas-ubicacion').innerText='GPS no disponible, usa centro de Xochimilco';return;}
-navigator.geolocation.getCurrentPosition(async pos=>{
-miLat=pos.coords.latitude; miLng=pos.coords.longitude; map.setView([miLat,miLng],15);
-try{let r=await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${miLat}&lon=${miLng}&format=json`);let j=await r.json();
-let dir=j.display_name||'Mi ubicación actual';
-document.getElementById('p-origen').value=dir;
-document.getElementById('pas-ubicacion').innerText='📍 Tu ubicación: '+dir;
-}catch(e){document.getElementById('p-origen').value='Mi ubicación actual';}
-},()=>{document.getElementById('pas-ubicacion').innerText='No se pudo obtener GPS, activa ubicación';},{timeout:5000});
+if(!navigator.geolocation) return;
+navigator.geolocation.getCurrentPosition(async pos=>{miLat=pos.coords.latitude; miLng=pos.coords.longitude; map.setView([miLat,miLng],15);
+try{let r=await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${miLat}&lon=${miLng}&format=json`);let j=await r.json(); document.getElementById('p-origen').value=j.display_name||'Mi ubicación actual'; document.getElementById('pas-ubicacion').innerText='📍 Tu ubicación: '+document.getElementById('p-origen').value;}catch(e){}},()=>{},{timeout:5000});
+navigator.geolocation.watchPosition(pos=>{miLat=pos.coords.latitude; miLng=pos.coords.longitude; let d=JSON.parse(localStorage.getItem('con_datos')||'{}'); if(d.nombre && sessionStorage.getItem('ses_con')){let cons=get('xochi_conductores'); let me=cons.find(c=>c.nombre===d.nombre); if(me){me.lat=miLat; me.lng=miLng; set('xochi_conductores',cons);}}},()=>{},{enableHighAccuracy:true});
 }
-// LOGIN PASAJERO
 function loginPas(){
 let n=document.getElementById('pl-nombre').value.trim(), t=document.getElementById('pl-tel').value.trim();
-if(!n||!t||t.length<8){alert('Pon tu nombre y tu número de teléfono (mínimo 8 dígitos)');return;}
-localStorage.setItem('pas_nombre',n); localStorage.setItem('pas_tel',t);
-sessionStorage.setItem('ses_pas','1'); document.getElementById('pas-nombre-show').innerText=n;
+if(!n||!t||t.length<8){alert('Pon nombre y teléfono');return;}
+localStorage.setItem('pas_nombre',n); localStorage.setItem('pas_tel',t); sessionStorage.setItem('ses_pas','1');
+document.getElementById('pas-nombre-show').innerText=n; document.getElementById('pas-tel-show').innerText='Tel: '+t;
 show('pas'); miUbicacion();
 }
-// LOGIN CONDUCTOR
 function loginCon(){
-let n=document.getElementById('cl-nombre').value.trim(), p=document.getElementById('cl-placa').value.trim(), m=document.getElementById('cl-modelo').value.trim(), c=document.getElementById('cl-curp').value.trim().toUpperCase();
-let curpRegex=/^[A-Z]{4}[0-9]{6}[HM][A-Z]{5}[0-9A-Z]{2}$/;
-if(!n||!p||!m){alert('Falta nombre, placa o modelo de moto');return;}
-if(!curpRegex.test(c)){alert('CURP inválida. Debe tener 18 caracteres, ejemplo: ABCD800101HDFXXX00');return;}
-localStorage.setItem('con_datos',JSON.stringify({nombre:n,placa:p,modelo:m,curp:c}));
-sessionStorage.setItem('ses_con','1'); document.getElementById('con-nombre-show').innerText=n;
-document.getElementById('con-datos').innerText=`Placa: ${p} | Modelo: ${m} | CURP: ${c}`;
-show('con');
+let n=document.getElementById('cl-nombre').value.trim(), p=document.getElementById('cl-placa').value.trim(), m=document.getElementById('cl-modelo').value.trim(), c=document.getElementById('cl-curp').value.trim().toUpperCase(), cl=document.getElementById('cl-clabe').value.trim();
+if(!n||!p||!m){alert('Falta nombre, placa o modelo');return;}
+if(!/^[A-Z]{4}[0-9]{6}[HM][A-Z]{5}[0-9A-Z]{2}$/.test(c)){alert('CURP inválida, debe tener 18 caracteres');return;}
+if(!/^\d{18}$/.test(cl)){alert('CLABE inválida, debe tener 18 dígitos');return;}
+localStorage.setItem('con_datos',JSON.stringify({nombre:n,placa:p,modelo:m,curp:c,clabe:cl})); sessionStorage.setItem('ses_con','1');
+document.getElementById('con-nombre-show').innerText=n; document.getElementById('con-datos').innerText=`Placa: ${p} | Modelo: ${m} | CLABE: ****${cl.slice(-4)}`;
+show('con'); miUbicacion();
 }
-// LOGIN ADMIN
-function loginAdmin(){
-if(document.getElementById('ad-pass').value===ADMIN_PASS){sessionStorage.setItem('ses_admin','1'); show('admin');}
-else alert('❌ Contraseña incorrecta. Solo el dueño puede entrar.');
+function loginAdmin(){ if(document.getElementById('ad-pass').value===ADMIN_PASS){sessionStorage.setItem('ses_admin','1'); show('admin');} else alert('❌ Contraseña incorrecta'); }
+function salir(t){sessionStorage.removeItem('ses_'+t); show(t);}
+function recargar(){
+let monto=parseFloat(document.getElementById('recarga-monto').value), folio=document.getElementById('recarga-folio').value.trim();
+if(!monto||monto<=0){alert('Pon un monto');return;} if(!folio){alert('Pon el folio de tu transferencia');return;}
+let nuevo=getSaldo()+monto; setSaldo(nuevo); alert(`✅ Recarga de $${monto} acreditada. Tu saldo ahora es $${nuevo}`); document.getElementById('recarga-monto').value=''; document.getElementById('recarga-folio').value=''; render();
 }
-function salir(tipo){sessionStorage.removeItem('ses_'+tipo); show(tipo);}
-// TARIFA
 async function calcularTarifa(){
-let d=document.getElementById('p-destino').value.trim();
-if(!d){alert('Pon tu destino primero');return;}
-document.getElementById('p-tarifa').innerHTML='Calculando distancia...';
-try{
-let r=await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(d+', Xochimilco, CDMX')}&format=json&limit=1`);
-let j=await r.json(); if(!j.length) throw new Error('no');
-let dLat=parseFloat(j[0].lat), dLng=parseFloat(j[0].lon);
-let R=6371, dLa=(dLat-miLat)*Math.PI/180, dLo=(dLng-miLng)*Math.PI/180;
-let a=Math.sin(dLa/2)**2+Math.cos(miLat*Math.PI/180)*Math.cos(dLat*Math.PI/180)*Math.sin(dLo/2)**2;
-kmActual=2*R*Math.asin(Math.sqrt(a)); if(kmActual<1) kmActual=1;
-let total=Math.round(kmActual*TARIFA_KM); let admin=Math.round(total*COMISION_ADMIN); let conductor=total-admin;
-document.getElementById('p-tarifa').innerHTML=`<div class="price">📏 ${kmActual.toFixed(1)} km | 💰 Total: $${total} MXN<br><span style="font-size:13px">Tu ganancia Admin (20%): $${admin} | Conductor (80%): $${conductor}</span></div>`;
-}catch(e){kmActual=2; let total=6; document.getElementById('p-tarifa').innerHTML=`<div class="price">Distancia aprox 2 km | Total aprox: $6 MXN</div>`;}
+let d=document.getElementById('p-destino').value.trim(); if(!d){alert('Pon tu destino');return;}
+document.getElementById('p-tarifa').innerHTML='Calculando...';
+try{let r=await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(d+', Xochimilco, CDMX')}&format=json&limit=1`);let j=await r.json(); if(!j.length) throw 0;
+let dLat=parseFloat(j[0].lat), dLng=parseFloat(j[0].lon); let R=6371, a=Math.sin((dLat-miLat)*Math.PI/360)**2+Math.cos(miLat*Math.PI/180)*Math.cos(dLat*Math.PI/180)*Math.sin((dLng-miLng)*Math.PI/360)**2; kmActual=2*R*Math.asin(Math.sqrt(a)); if(kmActual<1) kmActual=1;
+let total=Math.round(kmActual*TARIFA_KM); document.getElementById('p-tarifa').innerHTML=`<div class="price">📏 ${kmActual.toFixed(1)} km | 💰 Total: $${total} MXN<br><span style="font-size:13px">Se descontará de tu tarjeta virtual</span></div>`;
+}catch(e){kmActual=2; document.getElementById('p-tarifa').innerHTML=`<div class="price">Distancia aprox 2 km | Total aprox: $6 MXN</div>`;}
 }
 function pedir(){
 let o=document.getElementById('p-origen').value.trim(), d=document.getElementById('p-destino').value.trim();
 let n=localStorage.getItem('pas_nombre'), t=localStorage.getItem('pas_tel');
-if(!o||!d){alert('Pon origen y destino');return;}
-if(!kmActual) kmActual=2;
-let total=Math.round(kmActual*TARIFA_KM), admin=Math.round(total*COMISION_ADMIN), conductor=total-admin;
+if(!o||!d){alert('Pon origen y destino');return;} if(!kmActual) kmActual=2;
+let total=Math.round(kmActual*TARIFA_KM);
+if(getSaldo()<total){alert(`❌ Saldo insuficiente. Tienes $${getSaldo()} y el viaje cuesta $${total}. Recarga tu tarjeta primero.`);return;}
 let pedidos=get('xochi_pedidos');
-pedidos.unshift({id:Date.now(),nombre:n,tel:t,origen:o,destino:d,km:kmActual.toFixed(1),total,admin,conductor,estado:'Buscando conductor',fecha:new Date().toLocaleTimeString()});
-set('xochi_pedidos',pedidos); alert(`✅ Pedido enviado! Total $${total} MXN por ${kmActual.toFixed(1)} km`); render();
+pedidos.unshift({id:Date.now(),nombre:n,tel:t,origen:o,destino:d,km:kmActual.toFixed(1),total,admin:Math.round(total*COMISION_ADMIN),conductor:total-Math.round(total*COMISION_ADMIN),estado:'Buscando conductor',fecha:new Date().toLocaleTimeString(),conductorNombre:'',latConductor:null,lngConductor:null});
+set('xochi_pedidos',pedidos); alert(`✅ Pedido enviado! Total $${total} - Se descontará al terminar el viaje`); render();
 }
 let libre=false;
 function toggleLibre(){
-let datos=JSON.parse(localStorage.getItem('con_datos')||'{}');
-if(!datos.nombre){alert('Inicia sesión primero');return;}
+let datos=JSON.parse(localStorage.getItem('con_datos')||'{}'); if(!datos.nombre){alert('Inicia sesión');return;}
 libre=!libre; let cons=get('xochi_conductores');
-if(libre){cons=cons.filter(c=>c.nombre!==datos.nombre); cons.unshift({...datos,lat:miLat,lng:miLng,hora:new Date().toLocaleTimeString()}); document.getElementById('c-msg').innerText='Estado: 🟢 LIBRE'; alert('🟢 Ya estás LIBRE y te suena el timbre cuando llegue pedido');}
+if(libre){cons=cons.filter(c=>c.nombre!==datos.nombre); cons.unshift({...datos,lat:miLat,lng:miLng,hora:new Date().toLocaleTimeString()}); document.getElementById('c-msg').innerText='Estado: 🟢 LIBRE'; alert('🟢 Ya estás LIBRE');}
 else{cons=cons.filter(c=>c.nombre!==datos.nombre); document.getElementById('c-msg').innerText='Estado: 🔴 Desconectado';}
 set('xochi_conductores',cons); render();
 }
-function aceptar(id){
-let pedidos=get('xochi_pedidos'); let p=pedidos.find(x=>x.id===id); let datos=JSON.parse(localStorage.getItem('con_datos')||'{}');
-if(p){p.estado='Aceptado por '+datos.nombre; set('xochi_pedidos',pedidos); alert(`Aceptaste viaje de ${p.nombre} - Te tocan $${p.conductor} MXN`); render();}
+function aceptar(id){let ps=get('xochi_pedidos'); let p=ps.find(x=>x.id===id); let d=JSON.parse(localStorage.getItem('con_datos')||'{}'); if(p){p.estado='Aceptado'; p.conductorNombre=d.nombre; set('xochi_pedidos',ps); viajeActualId=id; alert('Aceptaste el viaje de '+p.nombre); render();}}
+function iniciarViaje(id){let ps=get('xochi_pedidos'); let p=ps.find(x=>x.id===id); if(p){p.estado='En viaje'; set('xochi_pedidos',ps); alert('🛵 Viaje iniciado'); render();}}
+function terminarViaje(id){
+let ps=get('xochi_pedidos'); let p=ps.find(x=>x.id===id); if(!p) return;
+let saldoKey='saldo_'+p.tel; let saldo=parseFloat(localStorage.getItem(saldoKey)||'0');
+if(saldo<p.total){alert('El pasajero no tiene saldo suficiente');return;}
+localStorage.setItem(saldoKey,String(saldo-p.total)); p.estado='Terminado'; set('xochi_pedidos',ps);
+alert(`✅ Viaje terminado. Se cobró $${p.total} de la tarjeta del pasajero. Tu ganancia: $${p.conductor}`); render();
 }
+function cancelarViaje(id){let ps=get('xochi_pedidos'); let p=ps.find(x=>x.id===id); if(p){p.estado='Cancelado'; set('xochi_pedidos',ps); alert('Viaje cancelado'); render();}}
 function borrarTodo(){if(confirm('¿Borrar todo?')){localStorage.removeItem('xochi_pedidos'); localStorage.removeItem('xochi_conductores'); render();}}
 function render(){
 markers.forEach(m=>map.removeLayer(m)); markers=[];
 let pedidos=get('xochi_pedidos'), cons=get('xochi_conductores');
-// TIMBRE: si hay pedido nuevo y soy conductor logueado
-if(pedidos.length>lastPedidosCount && sessionStorage.getItem('ses_con') && document.getElementById('sonido')?.checked){ timbre(); }
+if(pedidos.length>lastPedidosCount && sessionStorage.getItem('ses_con') && document.getElementById('sonido')?.checked) timbre();
 lastPedidosCount=pedidos.length;
-document.getElementById('p-mis-pedidos').innerHTML='<h4>Tus pedidos</h4>'+(pedidos.filter(p=>p.tel===localStorage.getItem('pas_tel')).map(p=>`<div class="item">🧍 ${p.nombre} - ${p.origen} → ${p.destino}<br>📏 ${p.km} km - 💰 $${p.total} - <b>${p.estado}</b></div>`).join('')||'<p class="small">Sin pedidos</p>');
-document.getElementById('c-pedidos').innerHTML='<h4>Pedidos</h4>'+(pedidos.map(p=>`<div class="item">🧍 ${p.nombre} - ${p.origen} → ${p.destino}<br>📏 ${p.km} km - Total $${p.total} | Tú ganas $${p.conductor}<br><b>${p.estado}</b><br><button class="btn" type="button" onclick="aceptar(${p.id})">Aceptar viaje</button></div>`).join('')||'<p class="small">Sin pedidos</p>');
-let totalVentas=pedidos.reduce((s,p)=>s+(p.total||0),0), totalAdmin=pedidos.reduce((s,p)=>s+(p.admin||0),0);
-document.getElementById('a-resumen').innerHTML=`<div class="price">💰 Ventas totales: $${totalVentas} | Tu ganancia Admin 20%: $${totalAdmin}<br>Viajes: ${pedidos.length} | Conductores libres: ${cons.length}</div>`;
-document.getElementById('a-lista').innerHTML='<b>Conductores:</b>'+cons.map(c=>`<div class="item">🟢 ${c.nombre} - ${c.modelo} - ${c.placa} - CURP ${c.curp}</div>`).join('')+'<br><b>Pedidos:</b>'+pedidos.map(p=>`<div class="item">${p.nombre} - ${p.destino} - $${p.total} - Admin $${p.admin} - ${p.estado}</div>`).join('');
+document.getElementById('saldo-show').innerText='$'+getSaldo()+' MXN';
+// Conductor en vivo para pasajero
+let miPedido=pedidos.find(p=>p.tel===localStorage.getItem('pas_tel') && (p.estado==='Aceptado'||p.estado==='En viaje'));
+if(miPedido && miPedido.conductorNombre){
+let con=cons.find(c=>c.nombre===miPedido.conductorNombre);
+document.getElementById('p-conductor-vivo').innerHTML=`<div class="price">🛵 Tu conductor ${miPedido.conductorNombre} viene en camino - Estado: ${miPedido.estado}<br>Míralo en el mapa 🟢</div>`;
+if(con){let mk=L.marker([con.lat||19.2619,con.lng||-99.1033]).addTo(map).bindPopup('🟢 Tu conductor '+con.nombre); markers.push(mk);}
+} else document.getElementById('p-conductor-vivo').innerHTML='';
+document.getElementById('p-mis-pedidos').innerHTML='<h4>Tus viajes</h4>'+(pedidos.filter(p=>p.tel===localStorage.getItem('pas_tel')).map(p=>`<div class="item">🧍 ${p.origen} → ${p.destino}<br>📏 ${p.km} km - 💰 $${p.total} - <b>${p.estado}</b>${p.conductorNombre?' - Conductor: '+p.conductorNombre:''}</div>`).join('')||'<p class="small">Sin viajes</p>');
+// Resumen conductor
+let datos=JSON.parse(localStorage.getItem('con_datos')||'{}');
+let misViajes=pedidos.filter(p=>p.conductorNombre===datos.nombre && p.estado==='Terminado');
+let ganHoy=misViajes.reduce((s,p)=>s+(p.conductor||0),0);
+document.getElementById('con-resumen').innerText=`Hoy: ${misViajes.length} viajes terminados | Tu ganancia hoy: $${ganHoy}`;
+document.getElementById('c-pedidos').innerHTML='<h4>Pedidos / Tus viajes</h4>'+(pedidos.map(p=>{
+let btns='';
+if(p.estado==='Buscando conductor') btns=`<button class="btn" type="button" onclick="aceptar(${p.id})">Aceptar viaje</button>`;
+if(p.estado==='Aceptado' && p.conductorNombre===datos.nombre) btns=`<button class="btn btnBlue" type="button" onclick="iniciarViaje(${p.id})">▶️ Iniciar viaje</button> <button class="btn btnRed" type="button" onclick="cancelarViaje(${p.id})">Cancelar viaje</button>`;
+if(p.estado==='En viaje' && p.conductorNombre===datos.nombre) btns=`<button class="btn" type="button" onclick="terminarViaje(${p.id})">✅ Terminar viaje - Cobrar $${p.total}</button> <button class="btn btnRed" type="button" onclick="cancelarViaje(${p.id})">Cancelar viaje</button>`;
+return `<div class="item">🧍 ${p.nombre} - ${p.origen} → ${p.destino}<br>📏 ${p.km} km - $${p.total} | Tú ganas $${p.conductor}<br><b>${p.estado}</b><br>${btns}</div>`}).join('')||'<p class="small">Sin pedidos</p>');
+let totalVentas=pedidos.filter(p=>p.estado==='Terminado').reduce((s,p)=>s+(p.total||0),0);
+let totalAdmin=pedidos.filter(p=>p.estado==='Terminado').reduce((s,p)=>s+(p.admin||0),0);
+document.getElementById('a-resumen').innerHTML=`<div class="price">💰 Ventas terminadas: $${totalVentas} | Tu ganancia: $${totalAdmin}<br>Viajes terminados: ${pedidos.filter(p=>p.estado==='Terminado').length} | Conductores libres: ${cons.length}</div>`;
+document.getElementById('a-lista').innerHTML='<b>Conductores libres:</b>'+cons.map(c=>`<div class="item">🟢 ${c.nombre} - ${c.modelo} - ${c.placa} - CLABE ****${(c.clabe||'').slice(-4)} - CURP ${c.curp}</div>`).join('')+'<br><b>Todos los viajes:</b>'+pedidos.map(p=>`<div class="item">${p.nombre} - ${p.destino} - $${p.total} - Tu ganancia $${p.admin} - Conductor ${p.conductorNombre||'-'} - ${p.estado}</div>`).join('');
 cons.forEach(c=>{let mk=L.marker([c.lat||19.2619,c.lng||-99.1033]).addTo(map).bindPopup('🟢 '+c.nombre); markers.push(mk);});
 }
-// Restaurar sesiones
 if(localStorage.getItem('pas_nombre')){document.getElementById('pl-nombre').value=localStorage.getItem('pas_nombre'); document.getElementById('pl-tel').value=localStorage.getItem('pas_tel')||'';}
-if(localStorage.getItem('con_datos')){let d=JSON.parse(localStorage.getItem('con_datos')); document.getElementById('cl-nombre').value=d.nombre; document.getElementById('cl-placa').value=d.placa; document.getElementById('cl-modelo').value=d.modelo; document.getElementById('cl-curp').value=d.curp;}
+if(localStorage.getItem('con_datos')){let d=JSON.parse(localStorage.getItem('con_datos')); document.getElementById('cl-nombre').value=d.nombre; document.getElementById('cl-placa').value=d.placa; document.getElementById('cl-modelo').value=d.modelo; document.getElementById('cl-curp').value=d.curp; document.getElementById('cl-clabe').value=d.clabe||'';}
 try{new BroadcastChannel('xochi').onmessage=()=>render()}catch(e){}
-window.addEventListener('storage',render); setInterval(render,3000);
-show('pas');
+window.addEventListener('storage',render); setInterval(render,3000); show('pas');
 </script></body></html>
