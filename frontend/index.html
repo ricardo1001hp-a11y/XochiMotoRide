@@ -10,7 +10,7 @@ header{padding:12px;text-align:center;background:#16a34a;font-weight:900;font-si
 .tabs{display:flex;gap:8px;padding:10px}
 .tabs button{flex:1;padding:12px;border:0;border-radius:12px;font-weight:800;background:#1e293b;color:#fff}
 .tabs button.active{background:#22c55e;color:#000}
-#map{height:320px;margin:0 10px;border-radius:14px}
+#map{height:340px;margin:0 10px;border-radius:14px}
 .card{background:#1e293b;margin:10px;padding:12px;border-radius:14px}
 input{width:100%;padding:12px;margin:6px 0;border-radius:10px;border:0;box-sizing:border-box;font-size:16px}
 .btn{width:100%;padding:14px;border:0;border-radius:12px;font-weight:900;font-size:17px;background:#22c55e;margin-top:8px}
@@ -36,7 +36,7 @@ img.comp{width:100%;border-radius:10px;margin-top:8px}
 
 <div id="pas" class="card" style="display:none">
 <h3>🧍 Hola, <span id="pas-nombre-show"></span></h3>
-<div class="tarjeta"><div>💳 TARJETA VIRTUAL MOTORIDE</div><div style="font-size:26px;font-weight:900" id="saldo-show">$0 MXN</div><div class="small" id="pas-tel-show"></div></div>
+<div class="tarjeta"><div>💳 TARJETA VIRTUAL MOTORIDE</div><div style="font-size:26px;font-weight:900" id="saldo-show">$0 MXN</div><div class="small" id="pas-tel-show"></div><div class="small">Saldo solo con aprobación del Admin</div></div>
 
 <h3 style="margin-top:14px">💳 Recargar saldo</h3>
 <p class="small"><b>1.</b> Copia la CLABE y transfiere desde la app de tu banco</p>
@@ -47,14 +47,15 @@ img.comp{width:100%;border-radius:10px;margin-top:8px}
 <label class="small">📸 Foto del comprobante (obligatoria)</label>
 <input id="recarga-foto" type="file" accept="image/*">
 <button class="btn btnBlue" type="button" onclick="enviarRecarga()">📤 Enviar recarga para revisión</button>
-<p class="small">Tu saldo se acredita cuando el Admin apruebe tu comprobante.</p>
+<p class="small">⚠️ Tu saldo NO se acredita solo. Se acredita cuando el Admin lo apruebe después de ver tu comprobante.</p>
 <div id="p-recargas"></div>
 
-<p class="small" id="pas-ubicacion">📍 Buscando tu ubicación...</p>
-<input id="p-origen" placeholder="Origen - tu ubicación actual">
+<p class="small" id="pas-ubicacion">📍 Buscando tu ubicación GPS exacta...</p>
+<button class="btn btnBlue" type="button" onclick="miUbicacion()">📍 Usar mi ubicación GPS exacta</button>
+<input id="p-origen" placeholder="Origen - tu ubicación GPS" readonly>
 <input id="p-destino" placeholder="Destino - escribe cualquier lugar" oninput="buscarLugares(this.value)">
 <div id="sugerencias"></div>
-<button class="btn" type="button" onclick="calcularTarifa()">💰 Calcular tarifa</button>
+<button class="btn" type="button" onclick="calcularTarifa()">💰 Calcular tarifa real</button>
 <div id="p-tarifa"></div>
 <button class="btn" type="button" onclick="pedir()">📍 PEDIR MOTOTAXI</button>
 <div id="p-mis-pedidos"></div><div id="p-conductor-vivo"></div>
@@ -65,8 +66,7 @@ img.comp{width:100%;border-radius:10px;margin-top:8px}
 <input id="cl-nombre" placeholder="Nombre completo"><input id="cl-placa" placeholder="Placa de moto"><input id="cl-modelo" placeholder="Modelo de moto - ej. Italika 150">
 <input id="cl-curp" placeholder="CURP - 18 caracteres" maxlength="18" style="text-transform:uppercase">
 <input id="cl-clabe" placeholder="CLABE interbancaria - 18 dígitos" maxlength="18" inputmode="numeric">
-<button class="btn btn2" type="button" onclick="loginCon()">Entrar como Conductor</button>
-<p class="small">Se pide CLABE para hacerte tus transferencias del día.</p></div>
+<button class="btn btn2" type="button" onclick="loginCon()">Entrar como Conductor</button></div>
 
 <div id="con" class="card" style="display:none">
 <h3>🏍️ Conductor - <span id="con-nombre-show"></span></h3>
@@ -85,7 +85,7 @@ img.comp{width:100%;border-radius:10px;margin-top:8px}
 
 <div id="admin" class="card" style="display:none"><h3>⚙️ Panel del dueño</h3>
 <div id="a-resumen"></div>
-<h3>💳 Recargas pendientes por aprobar</h3>
+<h3>💳 Recargas pendientes - TÚ las autorizas</h3>
 <div id="a-recargas"></div>
 <h3>Conductores y viajes</h3>
 <div id="a-lista"></div>
@@ -97,18 +97,21 @@ const ADMIN_PASS="Katherine1102$";
 const ADMIN_CLABE="TU_CLABE_AQUI_18_DIGITOS";
 const ADMIN_BANCO="Tu banco - ej. BBVA / Azteca / Nu";
 const ADMIN_NOMBRE="MotoRide - Katherine";
-const TARIFA_KM=3, COMISION_ADMIN=0.20;
+// TARIFA TIPO UBER - AJUSTA AQUÍ TUS PRECIOS SI QUIERES
+const TARIFA_BASE=10, TARIFA_KM=4, TARIFA_MINUTO=0.8, TARIFA_MINIMA=15;
+const COMISION_ADMIN=0.20;
 let map=L.map('map').setView([19.2619,-99.1033],14);
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(map);
-let markers=[], miLat=19.2619, miLng=-99.1033, lastPedidosCount=0, kmActual=0, destinoLat=null, destinoLng=null, buscando=null, fotoBase64='';
+let markers=[], rutaLine=null, miLat=null, miLng=null, lastPedidosCount=0, kmActual=0, minutosActual=0, totalActual=0, destinoLat=null, destinoLng=null, buscando=null, fotoBase64='';
+let origenLat=null, origenLng=null;
 function get(k){try{return JSON.parse(localStorage.getItem(k)||'[]')}catch(e){return[]}}
 function set(k,v){localStorage.setItem(k,JSON.stringify(v)); try{new BroadcastChannel('xochi').postMessage('update')}catch(e){}}
 function getSaldo(){return parseFloat(localStorage.getItem('saldo_'+(localStorage.getItem('pas_tel')||''))||'0')}
 function show(t){['pas','con','admin'].forEach(x=>{let l=document.getElementById(x+'-login'),m=document.getElementById(x);let a=x===t; if(l) l.style.display=(a&&!sessionStorage.getItem('ses_'+x))?'block':'none'; if(m) m.style.display=(a&&sessionStorage.getItem('ses_'+x))?'block':'none'; document.getElementById('t-'+x).classList.toggle('active',a);}); render();}
 function timbre(){try{let ctx=new (window.AudioContext||window.webkitAudioContext)(); for(let i=0;i<3;i++){let o=ctx.createOscillator(),g=ctx.createGain();o.connect(g);g.connect(ctx.destination);o.frequency.value=880;g.gain.setValueAtTime(0.3,ctx.currentTime+i*0.4);o.start(ctx.currentTime+i*0.4);o.stop(ctx.currentTime+i*0.4+0.3);}}catch(e){}}
-function copiarClabe(){if(navigator.clipboard) navigator.clipboard.writeText(ADMIN_CLABE).then(()=>alert('✅ CLABE copiada: '+ADMIN_CLABE+'\nPégala en la app de tu banco')); else alert('CLABE: '+ADMIN_CLABE);}
+function copiarClabe(){if(navigator.clipboard) navigator.clipboard.writeText(ADMIN_CLABE).then(()=>alert('✅ CLABE copiada: '+ADMIN_CLABE)); else alert('CLABE: '+ADMIN_CLABE);}
 
-// BUSCADOR GLOBAL - CUALQUIER LUGAR
+// BUSCADOR GLOBAL
 async function buscarLugares(q){
   let box=document.getElementById('sugerencias');
   if(!q||q.length<3){box.innerHTML='';return;}
@@ -118,7 +121,7 @@ async function buscarLugares(q){
     try{
       let r=await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=6&addressdetails=1&q=${encodeURIComponent(q)}`);
       let j=await r.json();
-      if(!j.length){ box.innerHTML=`<div class="sug" onclick="usarTextoLibre()">📍 Usar: ${q} - o pícale al destino en el mapa</div>`; return; }
+      if(!j.length){ box.innerHTML=`<div class="sug" onclick="usarTextoLibre()">📍 No lo encontré - Pícale al destino en el mapa</div>`; return; }
       box.innerHTML=j.map(l=>{
         let nombre=l.display_name.split(',').slice(0,2).join(', ');
         let safe=nombre.replace(/'/g,"").replace(/"/g,"");
@@ -131,6 +134,8 @@ function elegirLugarReal(nombre, lat, lng){
   destinoLat=parseFloat(lat); destinoLng=parseFloat(lng);
   document.getElementById('p-destino').value=nombre;
   document.getElementById('sugerencias').innerHTML='';
+  if(rutaLine) map.removeLayer(rutaLine);
+  let mk=L.marker([destinoLat,destinoLng]).addTo(map).bindPopup('📍 Destino: '+nombre).openPopup(); markers.push(mk);
   calcularTarifa();
 }
 function usarTextoLibre(){
@@ -140,10 +145,21 @@ function usarTextoLibre(){
 }
 
 function miUbicacion(){
-if(!navigator.geolocation) return;
-navigator.geolocation.getCurrentPosition(async pos=>{miLat=pos.coords.latitude; miLng=pos.coords.longitude; map.setView([miLat,miLng],15);
-try{let r=await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${miLat}&lon=${miLng}&format=json`);let j=await r.json(); document.getElementById('p-origen').value=j.display_name||'Mi ubicación actual'; document.getElementById('pas-ubicacion').innerText='📍 Tu ubicación: '+document.getElementById('p-origen').value;}catch(e){}},()=>{},{timeout:5000});
-navigator.geolocation.watchPosition(pos=>{miLat=pos.coords.latitude; miLng=pos.coords.longitude; let d=JSON.parse(localStorage.getItem('con_datos')||'{}'); if(d.nombre && sessionStorage.getItem('ses_con')){let cons=get('xochi_conductores'); let me=cons.find(c=>c.nombre===d.nombre); if(me){me.lat=miLat; me.lng=miLng; set('xochi_conductores',cons);}}},()=>{},{enableHighAccuracy:true});
+  if(!navigator.geolocation){alert('Tu teléfono no tiene GPS');return;}
+  document.getElementById('pas-ubicacion').innerText='📍 Buscando GPS exacto...';
+  navigator.geolocation.getCurrentPosition(async pos=>{
+    miLat=pos.coords.latitude; miLng=pos.coords.longitude; origenLat=miLat; origenLng=miLng;
+    map.setView([miLat,miLng],15);
+    let mk=L.marker([miLat,miLng]).addTo(map).bindPopup('📍 Tú estás aquí').openPopup(); markers.push(mk);
+    try{
+      let r=await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${miLat}&lon=${miLng}&format=json`);
+      let j=await r.json();
+      document.getElementById('p-origen').value=j.display_name ? j.display_name.split(',').slice(0,3).join(',') : 'Mi ubicación GPS';
+      document.getElementById('pas-ubicacion').innerText='✅ GPS exacto listo: '+document.getElementById('p-origen').value;
+    }catch(e){ document.getElementById('p-origen').value='Mi ubicación GPS'; document.getElementById('pas-ubicacion').innerText='✅ GPS listo'; }
+    if(destinoLat) calcularTarifa();
+  },()=>{alert('⚠️ Activa el GPS y dale PERMITIR. Sin GPS no se puede calcular bien la tarifa.');},{enableHighAccuracy:true,timeout:10000,maximumAge:0});
+  navigator.geolocation.watchPosition(pos=>{miLat=pos.coords.latitude; miLng=pos.coords.longitude; let d=JSON.parse(localStorage.getItem('con_datos')||'{}'); if(d.nombre && sessionStorage.getItem('ses_con')){let cons=get('xochi_conductores'); let me=cons.find(c=>c.nombre===d.nombre); if(me){me.lat=miLat; me.lng=miLng; set('xochi_conductores',cons);}}},()=>{},{enableHighAccuracy:true});
 }
 function loginPas(){
 let n=document.getElementById('pl-nombre').value.trim(), t=document.getElementById('pl-tel').value.trim();
@@ -155,8 +171,8 @@ show('pas'); miUbicacion();
 function loginCon(){
 let n=document.getElementById('cl-nombre').value.trim(), p=document.getElementById('cl-placa').value.trim(), m=document.getElementById('cl-modelo').value.trim(), c=document.getElementById('cl-curp').value.trim().toUpperCase(), cl=document.getElementById('cl-clabe').value.trim();
 if(!n||!p||!m){alert('Falta nombre, placa o modelo');return;}
-if(!/^[A-Z]{4}[0-9]{6}[HM][A-Z]{5}[0-9A-Z]{2}$/.test(c)){alert('CURP inválida, debe tener 18 caracteres');return;}
-if(!/^\d{18}$/.test(cl)){alert('CLABE inválida, debe tener 18 dígitos');return;}
+if(!/^[A-Z]{4}[0-9]{6}[HM][A-Z]{5}[0-9A-Z]{2}$/.test(c)){alert('CURP inválida');return;}
+if(!/^\d{18}$/.test(cl)){alert('CLABE inválida, 18 dígitos');return;}
 localStorage.setItem('con_datos',JSON.stringify({nombre:n,placa:p,modelo:m,curp:c,clabe:cl})); sessionStorage.setItem('ses_con','1');
 document.getElementById('con-nombre-show').innerText=n; document.getElementById('con-datos').innerText=`Placa: ${p} | Modelo: ${m} | CLABE: ****${cl.slice(-4)}`;
 show('con'); miUbicacion();
@@ -164,64 +180,84 @@ show('con'); miUbicacion();
 function loginAdmin(){ if(document.getElementById('ad-pass').value===ADMIN_PASS){sessionStorage.setItem('ses_admin','1'); show('admin');} else alert('❌ Contraseña incorrecta'); }
 function salir(t){sessionStorage.removeItem('ses_'+t); show(t);}
 
-// RECARGA CON COMPROBANTE
+// RECARGA - SOLO EL ADMIN AUTORIZA, NADA AUTOMATICO
 document.getElementById('recarga-foto')?.addEventListener('change',function(e){let f=e.target.files[0]; if(!f) return; let r=new FileReader(); r.onload=ev=>{fotoBase64=ev.target.result;}; r.readAsDataURL(f);});
 function enviarRecarga(){
 let monto=parseFloat(document.getElementById('recarga-monto').value), folio=document.getElementById('recarga-folio').value.trim();
 if(!monto||monto<=0){alert('Pon el monto que transferiste');return;} if(!folio){alert('Pon el folio / clave de rastreo');return;} if(!fotoBase64){alert('Sube la foto de tu comprobante, es obligatoria');return;}
+// NO SE SUMA NADA AQUÍ - SOLO SE GUARDA COMO PENDIENTE
 let recs=get('xochi_recargas'); recs.unshift({id:Date.now(),nombre:localStorage.getItem('pas_nombre'),tel:localStorage.getItem('pas_tel'),monto,folio,foto:fotoBase64,estado:'Pendiente',fecha:new Date().toLocaleString()});
-set('xochi_recargas',recs); alert('✅ Recarga enviada para revisión. Cuando el Admin la apruebe te cae el saldo.'); document.getElementById('recarga-monto').value=''; document.getElementById('recarga-folio').value=''; document.getElementById('recarga-foto').value=''; fotoBase64=''; render();
+set('xochi_recargas',recs);
+alert('✅ Recarga enviada. Queda en PENDIENTE. El Admin debe aprobarla para que te caiga el saldo. Tu saldo actual sigue siendo $'+getSaldo());
+document.getElementById('recarga-monto').value=''; document.getElementById('recarga-folio').value=''; document.getElementById('recarga-foto').value=''; fotoBase64=''; render();
 }
 function aprobarRecarga(id){
 let recs=get('xochi_recargas'); let r=recs.find(x=>x.id===id); if(!r) return;
-let saldoActual=parseFloat(localStorage.getItem('saldo_'+r.tel)||'0'); localStorage.setItem('saldo_'+r.tel,String(saldoActual+r.monto)); r.estado='Aprobada'; set('xochi_recargas',recs); alert(`✅ Aprobada $${r.monto} para ${r.nombre}`); render();
+if(r.estado!=='Pendiente'){alert('Esta recarga ya fue revisada');return;}
+if(!confirm(`¿Aprobar $${r.monto} para ${r.nombre} ? Revisa que sí te haya llegado al banco.`)) return;
+let saldoActual=parseFloat(localStorage.getItem('saldo_'+r.tel)||'0');
+localStorage.setItem('saldo_'+r.tel,String(saldoActual+r.monto));
+r.estado='Aprobada'; set('xochi_recargas',recs);
+alert(`✅ APROBADA. $${r.monto} para ${r.nombre}. Su saldo ahora es $${saldoActual+r.monto}`); render();
 }
-function rechazarRecarga(id){let recs=get('xochi_recargas'); let r=recs.find(x=>x.id===id); if(r){r.estado='Rechazada'; set('xochi_recargas',recs); alert('Recarga rechazada'); render();}}
+function rechazarRecarga(id){let recs=get('xochi_recargas'); let r=recs.find(x=>x.id===id); if(r && confirm('¿Rechazar esta recarga? No se le dará saldo.')){r.estado='Rechazada'; set('xochi_recargas',recs); render();}}
 
-// CALCULO CORRECTO - RUTA REAL POR CALLE
+// CALCULO TIPO UBER - RUTA REAL POR CALLE
 async function calcularTarifa(){
   let d=document.getElementById('p-destino').value.trim();
+  if(origenLat===null || origenLng===null){
+    alert('⚠️ Primero dale a "Usar mi ubicación GPS exacta" y dale PERMITIR. Sin GPS exacto no se puede calcular.');
+    miUbicacion(); return;
+  }
   if(!d){alert('Pon tu destino primero');return;}
-  if(destinoLat!==null && destinoLng!==null){ calcularConCoords(destinoLat, destinoLng); return; }
-  document.getElementById('p-tarifa').innerHTML='Buscando destino...';
-  try{
-    let r=await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(d)}`);
-    let j=await r.json();
-    if(j.length){ destinoLat=parseFloat(j[0].lat); destinoLng=parseFloat(j[0].lon); calcularConCoords(destinoLat, destinoLng); return; }
-  }catch(e){}
-  document.getElementById('p-tarifa').innerHTML=`<div class="price">⚠️ No encontré ese lugar.<br>Escribe 3 letras y elige de la lista, o pícale al destino en el mapa.</div>`;
-  map.once('click', function(e){ elegirLugarReal(d, e.latlng.lat, e.latlng.lng); });
+  if(destinoLat===null || destinoLng===null){
+    document.getElementById('p-tarifa').innerHTML='Buscando destino...';
+    try{
+      let r=await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(d)}`);
+      let j=await r.json();
+      if(j.length){ destinoLat=parseFloat(j[0].lat); destinoLng=parseFloat(j[0].lon); calcularConCoords(destinoLat, destinoLng); return; }
+    }catch(e){}
+    document.getElementById('p-tarifa').innerHTML=`<div class="price">⚠️ Elige tu destino de la lista que aparece al escribir, o pícale en el mapa.</div>`;
+    map.once('click', function(e){ elegirLugarReal(d, e.latlng.lat, e.latlng.lng); });
+    return;
+  }
+  calcularConCoords(destinoLat, destinoLng);
 }
 async function calcularConCoords(dLat, dLng){
   document.getElementById('p-tarifa').innerHTML='Calculando ruta real por calle...';
+  // Intento 1: OSRM - ruta real por calle
   try{
-    let r=await fetch(`https://router.project-osrm.org/route/v1/driving/${miLng},${miLat};${dLng},${dLat}?overview=false`);
+    let r=await fetch(`https://router.project-osrm.org/route/v1/driving/${origenLng},${origenLat};${dLng},${dLat}?overview=full&geometries=geojson&steps=false`);
     let j=await r.json();
-    if(j.routes && j.routes[0]){
+    if(j.routes && j.routes[0] && j.routes[0].distance>0){
       kmActual = j.routes[0].distance / 1000;
-      let minutos = Math.round(j.routes[0].duration / 60);
-      if(kmActual < 1) kmActual = 1;
-      let total = Math.round(kmActual * TARIFA_KM);
-      document.getElementById('p-tarifa').innerHTML=`<div class="price">📏 ${kmActual.toFixed(1)} km por calle | ⏱️ ${minutos} min<br>💰 Total: $${total} MXN<br><span style="font-size:13px">Ruta real desde tu ubicación</span></div>`;
+      minutosActual = Math.round(j.routes[0].duration / 60);
+      // FORMULA TIPO UBER
+      let total = TARIFA_BASE + (kmActual * TARIFA_KM) + (minutosActual * TARIFA_MINUTO);
+      total = Math.max(total, TARIFA_MINIMA);
+      totalActual = Math.round(total);
+      // Dibuja la ruta en el mapa
+      if(rutaLine) map.removeLayer(rutaLine);
+      let coords=j.routes[0].geometry.coordinates.map(c=>[c[1],c[0]]);
+      rutaLine=L.polyline(coords,{color:'#2563eb',weight:5}).addTo(map);
+      map.fitBounds(rutaLine.getBounds(),{padding:[30,30]});
+      document.getElementById('p-tarifa').innerHTML=`<div class="price">📏 ${kmActual.toFixed(2)} km por calle | ⏱️ ${minutosActual} min<br>Base $${TARIFA_BASE} + ${kmActual.toFixed(2)} km x $${TARIFA_KM} + ${minutosActual} min x $${TARIFA_MINUTO}<br>💰 TOTAL EXACTO: $${totalActual} MXN<br><span style="font-size:12px">Ruta dibujada en azul en el mapa</span></div>`;
       return;
     }
   }catch(e){}
-  let R=6371, dLa=(dLat-miLat)*Math.PI/180, dLo=(dLng-miLng)*Math.PI/180;
-  let a=Math.sin(dLa/2)**2+Math.cos(miLat*Math.PI/180)*Math.cos(dLat*Math.PI/180)*Math.sin(dLo/2)**2;
-  kmActual = 2*R*Math.asin(Math.sqrt(a)) * 1.4;
-  if(kmActual<1) kmActual=1;
-  let total=Math.round(kmActual*TARIFA_KM);
-  document.getElementById('p-tarifa').innerHTML=`<div class="price">📏 ${kmActual.toFixed(1)} km aprox | 💰 Total: $${total} MXN</div>`;
+  // Si OSRM falla, NO inventa 2km, avisa
+  kmActual=0; totalActual=0;
+  document.getElementById('p-tarifa').innerHTML=`<div class="price">⚠️ No se pudo calcular la ruta por calle.<br>Revisa tu internet y vuelve a picar CALCULAR TARIFA.<br>No se cobró nada, no se inventó distancia.</div>`;
 }
 function pedir(){
 let o=document.getElementById('p-origen').value.trim(), d=document.getElementById('p-destino').value.trim();
 let n=localStorage.getItem('pas_nombre'), t=localStorage.getItem('pas_tel');
-if(!o||!d){alert('Pon origen y destino');return;} if(!kmActual) kmActual=2;
-let total=Math.round(kmActual*TARIFA_KM);
-if(getSaldo()<total){alert(`❌ Saldo insuficiente. Tienes $${getSaldo()} y el viaje cuesta $${total}. Recarga tu tarjeta primero.`);return;}
+if(!o||!d){alert('Pon origen y destino');return;}
+if(!totalActual || kmActual===0){alert('⚠️ Primero calcula la tarifa real. No se puede pedir sin tarifa exacta.'); calcularTarifa(); return;}
+if(getSaldo()<totalActual){alert(`❌ Saldo insuficiente. Tienes $${getSaldo()} y el viaje cuesta $${totalActual}. Recarga y espera a que el Admin te lo apruebe.`);return;}
 let pedidos=get('xochi_pedidos');
-pedidos.unshift({id:Date.now(),nombre:n,tel:t,origen:o,destino:d,km:kmActual.toFixed(1),total,admin:Math.round(total*COMISION_ADMIN),conductor:total-Math.round(total*COMISION_ADMIN),estado:'Buscando conductor',fecha:new Date().toLocaleTimeString(),conductorNombre:''});
-set('xochi_pedidos',pedidos); alert(`✅ Pedido enviado! Total $${total} - Se descontará al terminar el viaje`); render();
+pedidos.unshift({id:Date.now(),nombre:n,tel:t,origen:o,destino:d,km:kmActual.toFixed(2),minutos:minutosActual,total:totalActual,admin:Math.round(totalActual*COMISION_ADMIN),conductor:totalActual-Math.round(totalActual*COMISION_ADMIN),estado:'Buscando conductor',fecha:new Date().toLocaleTimeString(),conductorNombre:''});
+set('xochi_pedidos',pedidos); alert(`✅ Pedido enviado! Total exacto $${totalActual} por ${kmActual.toFixed(2)} km`); render();
 }
 let libre=false;
 function toggleLibre(){
@@ -243,7 +279,6 @@ alert(`✅ Viaje terminado. Se cobró $${p.total}. Tu ganancia: $${p.conductor}`
 function cancelarViaje(id){let ps=get('xochi_pedidos'); let p=ps.find(x=>x.id===id); if(p){p.estado='Cancelado'; set('xochi_pedidos',ps); alert('Viaje cancelado'); render();}}
 function borrarTodo(){if(confirm('¿Borrar todo?')){localStorage.removeItem('xochi_pedidos'); localStorage.removeItem('xochi_conductores'); localStorage.removeItem('xochi_recargas'); render();}}
 function render(){
-markers.forEach(m=>map.removeLayer(m)); markers=[];
 let pedidos=get('xochi_pedidos'), cons=get('xochi_conductores'), recs=get('xochi_recargas');
 document.getElementById('clabe-show').innerText=ADMIN_CLABE; document.getElementById('banco-show').innerText='Banco: '+ADMIN_BANCO+' | '+ADMIN_NOMBRE;
 if(pedidos.length>lastPedidosCount && sessionStorage.getItem('ses_con') && document.getElementById('sonido')?.checked) timbre();
@@ -255,8 +290,8 @@ let con=cons.find(c=>c.nombre===miPedido.conductorNombre);
 document.getElementById('p-conductor-vivo').innerHTML=`<div class="price">🛵 Tu conductor ${miPedido.conductorNombre} viene en camino - ${miPedido.estado}<br>Míralo en el mapa 🟢</div>`;
 if(con){let mk=L.marker([con.lat||19.2619,con.lng||-99.1033]).addTo(map).bindPopup('🟢 Tu conductor '+con.nombre); markers.push(mk);}
 } else document.getElementById('p-conductor-vivo').innerHTML='';
-document.getElementById('p-recargas').innerHTML='<h4>Tus recargas</h4>'+(recs.filter(r=>r.tel===localStorage.getItem('pas_tel')).map(r=>`<div class="item">💳 $${r.monto} - Folio ${r.folio} - <b>${r.estado}</b> - ${r.fecha}</div>`).join('')||'<p class="small">Sin recargas aún</p>');
-document.getElementById('p-mis-pedidos').innerHTML='<h4>Tus viajes</h4>'+(pedidos.filter(p=>p.tel===localStorage.getItem('pas_tel')).map(p=>`<div class="item">🧍 ${p.origen} → ${p.destino}<br>📏 ${p.km} km - 💰 $${p.total} - <b>${p.estado}</b>${p.conductorNombre?' - '+p.conductorNombre:''}</div>`).join('')||'<p class="small">Sin viajes</p>');
+document.getElementById('p-recargas').innerHTML='<h4>Tus recargas</h4>'+(recs.filter(r=>r.tel===localStorage.getItem('pas_tel')).map(r=>`<div class="item">💳 $${r.monto} - Folio ${r.folio} - <b>${r.estado}</b> - ${r.fecha}<br>${r.estado==='Pendiente'?'<span style="color:#facc15">⏳ Esperando aprobación del Admin</span>':r.estado==='Aprobada'?'<span style="color:#22c55e">✅ Ya te cayó el saldo</span>':'<span style="color:#ef4444">❌ Rechazada</span>'}</div>`).join('')||'<p class="small">Sin recargas aún</p>');
+document.getElementById('p-mis-pedidos').innerHTML='<h4>Tus viajes</h4>'+(pedidos.filter(p=>p.tel===localStorage.getItem('pas_tel')).map(p=>`<div class="item">🧍 ${p.origen} → ${p.destino}<br>📏 ${p.km} km - ${p.minutos||''} min - 💰 $${p.total} - <b>${p.estado}</b>${p.conductorNombre?' - '+p.conductorNombre:''}</div>`).join('')||'<p class="small">Sin viajes</p>');
 let datos=JSON.parse(localStorage.getItem('con_datos')||'{}');
 let misViajes=pedidos.filter(p=>p.conductorNombre===datos.nombre && p.estado==='Terminado');
 let ganHoy=misViajes.reduce((s,p)=>s+(p.conductor||0),0);
@@ -266,10 +301,10 @@ let btns='';
 if(p.estado==='Buscando conductor') btns=`<button class="btn" type="button" onclick="aceptar(${p.id})">Aceptar viaje</button>`;
 if(p.estado==='Aceptado' && p.conductorNombre===datos.nombre) btns=`<button class="btn btnBlue" type="button" onclick="iniciarViaje(${p.id})">▶️ Iniciar viaje</button> <button class="btn btnRed" type="button" onclick="cancelarViaje(${p.id})">Cancelar viaje</button>`;
 if(p.estado==='En viaje' && p.conductorNombre===datos.nombre) btns=`<button class="btn" type="button" onclick="terminarViaje(${p.id})">✅ Terminar viaje - Cobrar $${p.total}</button> <button class="btn btnRed" type="button" onclick="cancelarViaje(${p.id})">Cancelar viaje</button>`;
-return `<div class="item">🧍 ${p.nombre} - ${p.origen} → ${p.destino}<br>📏 ${p.km} km - $${p.total} | Tú ganas $${p.conductor}<br><b>${p.estado}</b><br>${btns}</div>`}).join('')||'<p class="small">Sin pedidos</p>');
+return `<div class="item">🧍 ${p.nombre} - ${p.origen} → ${p.destino}<br>📏 ${p.km} km - ${p.minutos||''} min - $${p.total} | Tú ganas $${p.conductor}<br><b>${p.estado}</b><br>${btns}</div>`}).join('')||'<p class="small">Sin pedidos</p>');
 let totalVentas=pedidos.filter(p=>p.estado==='Terminado').reduce((s,p)=>s+(p.total||0),0);
 let totalAdmin=pedidos.filter(p=>p.estado==='Terminado').reduce((s,p)=>s+(p.admin||0),0);
-document.getElementById('a-resumen').innerHTML=`<div class="price">💰 Ventas terminadas: $${totalVentas} | Tu ganancia: $${totalAdmin}<br>Viajes terminados: ${pedidos.filter(p=>p.estado==='Terminado').length} | Conductores libres: ${cons.length} | Recargas pendientes: ${recs.filter(r=>r.estado==='Pendiente').length}</div>`;
+document.getElementById('a-resumen').innerHTML=`<div class="price">💰 Ventas terminadas: $${totalVentas} | Tu ganancia: $${totalAdmin}<br>Viajes: ${pedidos.filter(p=>p.estado==='Terminado').length} | Conductores libres: ${cons.length} | Recargas pendientes: ${recs.filter(r=>r.estado==='Pendiente').length}</div>`;
 document.getElementById('a-recargas').innerHTML=(recs.filter(r=>r.estado==='Pendiente').map(r=>`<div class="item"><b>${r.nombre}</b> - Tel ${r.tel}<br>💳 Monto: $${r.monto} - Folio: ${r.folio}<br>${r.fecha}<br><img class="comp" src="${r.foto}"><button class="btn" type="button" onclick="aprobarRecarga(${r.id})">✅ Aprobar - Darle saldo</button><button class="btn btnRed" type="button" onclick="rechazarRecarga(${r.id})">❌ Rechazar</button></div>`).join('')||'<p class="small">No hay recargas pendientes ✅</p>') + '<p class="small">Historial:</p>' + recs.map(r=>`<div class="item">${r.nombre} - $${r.monto} - ${r.estado}</div>`).join('');
 document.getElementById('a-lista').innerHTML='<b>Conductores libres:</b>'+cons.map(c=>`<div class="item">🟢 ${c.nombre} - ${c.modelo} - ${c.placa} - CLABE ****${(c.clabe||'').slice(-4)}</div>`).join('')+'<br><b>Viajes:</b>'+pedidos.map(p=>`<div class="item">${p.nombre} - ${p.destino} - $${p.total} - ${p.estado}</div>`).join('');
 cons.forEach(c=>{let mk=L.marker([c.lat||19.2619,c.lng||-99.1033]).addTo(map).bindPopup('🟢 '+c.nombre); markers.push(mk);});
