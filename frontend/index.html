@@ -21,6 +21,9 @@ input{width:100%;padding:12px;margin:6px 0;border-radius:10px;border:0;box-sizin
 .sug{background:#fff;color:#000;padding:10px;border-radius:8px;margin-top:2px;cursor:pointer}
 .clabeBox{background:#fff;color:#000;padding:12px;border-radius:12px;text-align:center;margin-top:8px}
 img.comp{width:100%;border-radius:10px;margin-top:8px}
+.notifAdmin{background:#ef4444;color:#fff;padding:14px;border-radius:12px;font-weight:900;text-align:center;margin-top:10px;animation:parpadeo 1s infinite}
+.notifOk{background:#16a34a;color:#fff;padding:12px;border-radius:12px;font-weight:800;text-align:center;margin-top:10px}
+@keyframes parpadeo{0%{opacity:1}50%{opacity:.6}100%{opacity:1}}
 </style></head><body>
 <header>🛵 MotoRide - Todo el Mundo</header>
 <div class="tabs">
@@ -86,9 +89,12 @@ img.comp{width:100%;border-radius:10px;margin-top:8px}
 <button class="btn" type="button" onclick="loginAdmin()">Entrar</button></div>
 
 <div id="admin" class="card" style="display:none"><h3>⚙️ Panel del dueño</h3>
+<button class="btn btnBlue" type="button" onclick="activarNotificaciones()">🔔 Activar notificaciones del celular</button>
+<p class="small">Pícale a ese botón una vez para que te lleguen aunque estés en otra pestaña.</p>
+<div id="a-notif"></div>
 <div id="a-resumen"></div>
 <button class="btn btn2" type="button" onclick="descargarExcel()">📥 Descargar Excel del día para pagar a conductores</button>
-<p class="small">El Excel trae: Nombre, CURP, # Viajes, CLABE y Total a transferir ya descontado tu parte. Lo abres en Excel o Google Sheets.</p>
+<p class="small">El Excel trae: Nombre, CURP, # Viajes, CLABE y Total a transferir ya descontado tu parte.</p>
 <h3>💳 Recargas pendientes - TÚ las autorizas</h3>
 <div id="a-recargas"></div>
 <h3>Conductores registrados - Solo tú ves INE y CLABE completa</h3>
@@ -110,12 +116,30 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).a
 let markers=[], rutaLine=null, miLat=null, miLng=null, lastPedidosCount=0, kmActual=0, minutosActual=0, totalActual=0, destinoLat=null, destinoLng=null, buscando=null, fotoBase64='', ineBase64='';
 let origenLat=null, origenLng=null;
 let marcadorDestino=null, modoMarcador=false;
+let lastRecargasPendientes=-1, lastConductoresCount=-1, lastRecargasTotal=0, lastConductoresTotal=0, notifYaMostrada=false;
 function get(k){try{return JSON.parse(localStorage.getItem(k)||'[]')}catch(e){return[]}}
 function set(k,v){localStorage.setItem(k,JSON.stringify(v)); try{new BroadcastChannel('xochi').postMessage('update')}catch(e){}}
 function getSaldo(){return parseFloat(localStorage.getItem('saldo_'+(localStorage.getItem('pas_tel')||''))||'0')}
 function show(t){['pas','con','admin'].forEach(x=>{let l=document.getElementById(x+'-login'),m=document.getElementById(x);let a=x===t; if(l) l.style.display=(a&&!sessionStorage.getItem('ses_'+x))?'block':'none'; if(m) m.style.display=(a&&sessionStorage.getItem('ses_'+x))?'block':'none'; document.getElementById('t-'+x).classList.toggle('active',a);}); render();}
 function timbre(){try{let ctx=new (window.AudioContext||window.webkitAudioContext)(); for(let i=0;i<3;i++){let o=ctx.createOscillator(),g=ctx.createGain();o.connect(g);g.connect(ctx.destination);o.frequency.value=880;g.gain.setValueAtTime(0.3,ctx.currentTime+i*0.4);o.start(ctx.currentTime+i*0.4);o.stop(ctx.currentTime+i*0.4+0.3);}}catch(e){}}
+function timbreAdmin(){try{let ctx=new (window.AudioContext||window.webkitAudioContext)(); for(let i=0;i<5;i++){let o=ctx.createOscillator(),g=ctx.createGain();o.connect(g);g.connect(ctx.destination);o.frequency.value=i%2==0?880:1200;g.gain.setValueAtTime(0.4,ctx.currentTime+i*0.3);o.start(ctx.currentTime+i*0.3);o.stop(ctx.currentTime+i*0.3+0.25);}}catch(e){}}
 function copiarClabe(){if(navigator.clipboard) navigator.clipboard.writeText(ADMIN_CLABE).then(()=>alert('✅ CLABE copiada')); else alert('CLABE: '+ADMIN_CLABE);}
+
+// NOTIFICACIONES ADMIN
+function activarNotificaciones(){
+  if(!("Notification" in window)){alert('Tu navegador no soporta notificaciones');return;}
+  Notification.requestPermission().then(p=>{
+    if(p==="granted"){alert('✅ Notificaciones activadas. Ahora te llegarán aunque estés en otra pestaña.'); new Notification("MotoRide Admin",{body:"Notificaciones activadas ✅"});}
+    else alert('Dale a PERMITIR para que te lleguen.');
+  });
+}
+function notificarAdmin(titulo, mensaje){
+  timbreAdmin();
+  if("Notification" in window && Notification.permission==="granted"){
+    try{ new Notification(titulo,{body:mensaje}); }catch(e){}
+  }
+  if(navigator.vibrate) navigator.vibrate([300,200,300]);
+}
 
 async function buscarLugares(q){
   let box=document.getElementById('sugerencias');
@@ -149,8 +173,6 @@ function elegirLugarReal(nombre, lat, lng){
   markers.push(marcadorDestino);
   calcularTarifa();
 }
-
-// MARCADOR DE DESTINO QUE SE PUEDE ARRASTRAR
 function activarMarcador(){
   modoMarcador=true;
   let el=document.getElementById('msg-marcador');
@@ -158,10 +180,7 @@ function activarMarcador(){
   el.style.color='#facc15';
   alert('📍 Ahora pícale al mapa donde quieres tu destino.\nDespués puedes arrastrar el marcador para acercarlo más.');
 }
-map.on('click', function(e){
-  if(!modoMarcador) return;
-  ponerMarcadorDestino(e.latlng.lat, e.latlng.lng);
-});
+map.on('click', function(e){ if(!modoMarcador) return; ponerMarcadorDestino(e.latlng.lat, e.latlng.lng); });
 function ponerMarcadorDestino(lat, lng){
   destinoLat=lat; destinoLng=lng;
   if(marcadorDestino) map.removeLayer(marcadorDestino);
@@ -169,13 +188,10 @@ function ponerMarcadorDestino(lat, lng){
   marcadorDestino=L.marker([lat,lng],{draggable:true}).addTo(map).bindPopup('📍 Tu destino aquí - Arrástrame').openPopup();
   document.getElementById('msg-marcador').innerHTML='✅ Marcador puesto. Puedes <b>arrastrarlo</b> para acercarlo más. Calculando...';
   marcadorDestino.on('dragend', function(){
-    let pos=marcadorDestino.getLatLng();
-    destinoLat=pos.lat; destinoLng=pos.lng;
-    actualizarNombreDestino(pos.lat, pos.lng);
-    calcularTarifa();
+    let pos=marcadorDestino.getLatLng(); destinoLat=pos.lat; destinoLng=pos.lng;
+    actualizarNombreDestino(pos.lat, pos.lng); calcularTarifa();
   });
-  actualizarNombreDestino(lat, lng);
-  calcularTarifa();
+  actualizarNombreDestino(lat, lng); calcularTarifa();
 }
 async function actualizarNombreDestino(lat, lng){
   try{
@@ -210,10 +226,7 @@ let n=document.getElementById('pl-nombre').value.trim(), t=document.getElementBy
 if(!n||!t||t.length<8){alert('Pon nombre y teléfono');return;}
 let regs=get('xochi_pasajeros');
 let existe=regs.find(r=>r.tel===t);
-if(existe && existe.nombre.toLowerCase()!==n.toLowerCase()){
-  alert(`❌ Este teléfono ya está registrado con el nombre: ${existe.nombre}\nNo puedes registrar otra persona con el mismo número.`);
-  return;
-}
+if(existe && existe.nombre.toLowerCase()!==n.toLowerCase()){alert(`❌ Este teléfono ya está registrado con: ${existe.nombre}`); return;}
 if(!existe){ regs.push({nombre:n,tel:t,fecha:new Date().toLocaleString()}); set('xochi_pasajeros',regs); }
 localStorage.setItem('pas_nombre',n); localStorage.setItem('pas_tel',t); sessionStorage.setItem('ses_pas','1');
 document.getElementById('pas-nombre-show').innerText=n; document.getElementById('pas-tel-show').innerText='Tel: '+t;
@@ -232,15 +245,14 @@ if(!ineBase64 && !JSON.parse(localStorage.getItem('con_datos')||'{}').ine){
 }
 let regs=get('xochi_conductores_reg');
 let existe=regs.find(r=>r.curp===c);
-if(existe && existe.nombre.toLowerCase()!==n.toLowerCase()){
-  alert(`❌ Este CURP ya está registrado con el nombre: ${existe.nombre}\nNo puedes registrar otra persona con el mismo CURP.`);
-  return;
-}
+if(existe && existe.nombre.toLowerCase()!==n.toLowerCase()){alert(`❌ Este CURP ya está registrado con: ${existe.nombre}`); return;}
 let ineFinal=ineBase64 || (existe?existe.ine:'');
+let esNuevo=!existe;
 if(!existe){ regs.push({nombre:n,placa:p,modelo:m,curp:c,clabe:cl,ine:ineFinal,fecha:new Date().toLocaleString()}); set('xochi_conductores_reg',regs); }
 else { existe.clabe=cl; existe.placa=p; existe.modelo=m; if(ineBase64) existe.ine=ineBase64; set('xochi_conductores_reg',regs); }
 localStorage.setItem('con_datos',JSON.stringify({nombre:n,placa:p,modelo:m,curp:c,clabe:cl,ine:ineFinal})); sessionStorage.setItem('ses_con','1');
 document.getElementById('con-nombre-show').innerText=n; document.getElementById('con-datos').innerText=`Placa: ${p} | Modelo: ${m} | CLABE: ****${cl.slice(-4)}`;
+if(esNuevo){ localStorage.setItem('notif_nuevo_conductor', JSON.stringify({nombre:n, fecha:new Date().toLocaleString()})); }
 show('con'); miUbicacion();
 }
 function loginAdmin(){ if(document.getElementById('ad-pass').value===ADMIN_PASS){sessionStorage.setItem('ses_admin','1'); show('admin');} else alert('❌ Contraseña incorrecta'); }
@@ -272,15 +284,12 @@ function descargarExcel(){
     totalPagar+=total;
     rows.push([con.nombre, con.curp, viajes.length, con.clabe, total, hoy]);
   });
-  pedidos.filter(p=>p.estado==='Terminado' && !regs.find(r=>r.nombre===p.conductorNombre)).forEach(p=>{
-    rows.push([p.conductorNombre, 'SIN REGISTRO', 1, 'SIN CLABE', p.conductor, hoy]);
-  });
+  pedidos.filter(p=>p.estado==='Terminado' && !regs.find(r=>r.nombre===p.conductorNombre)).forEach(p=>{ rows.push([p.conductorNombre, 'SIN REGISTRO', 1, 'SIN CLABE', p.conductor, hoy]); });
   rows.push(["","","","TOTAL A PAGAR A TODOS:", totalPagar, hoy]);
   let csv=rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(",")).join("\n");
   let blob=new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8;"});
   let a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=`Pagos_Conductores_${new Date().toISOString().slice(0,10)}.csv`;
-  a.click();
-  alert(`✅ Excel descargado.\nTotal a transferir hoy a conductores: $${totalPagar}`);
+  a.click(); alert(`✅ Excel descargado. Total a transferir: $${totalPagar}`);
 }
 async function calcularTarifa(){
   let d=document.getElementById('p-destino').value.trim();
@@ -309,7 +318,7 @@ async function calcularConCoords(dLat, dLng){
     }
   }catch(e){}
   kmActual=0; totalActual=0;
-  document.getElementById('p-tarifa').innerHTML=`<div class="price">⚠️ No se pudo calcular. Revisa internet y vuelve a intentar. No se inventó distancia.</div>`;
+  document.getElementById('p-tarifa').innerHTML=`<div class="price">⚠️ No se pudo calcular. Revisa internet y vuelve a intentar.</div>`;
 }
 function pedir(){
 let o=document.getElementById('p-origen').value.trim(), d=document.getElementById('p-destino').value.trim();
@@ -339,13 +348,46 @@ localStorage.setItem('saldo_'+p.tel,String(saldo-p.total)); p.estado='Terminado'
 alert(`✅ Viaje terminado. Se cobró $${p.total}. Tu ganancia: $${p.conductor}`); render();
 }
 function cancelarViaje(id){let ps=get('xochi_pedidos'); let p=ps.find(x=>x.id===id); if(p){p.estado='Cancelado'; set('xochi_pedidos',ps); alert('Viaje cancelado'); render();}}
-function borrarTodo(){if(confirm('¿Borrar todo?')){localStorage.removeItem('xochi_pedidos'); localStorage.removeItem('xochi_conductores'); localStorage.removeItem('xochi_recargas'); localStorage.removeItem('xochi_pasajeros'); localStorage.removeItem('xochi_conductores_reg'); render();}}
+function borrarTodo(){if(confirm('¿Borrar todo?')){localStorage.removeItem('xochi_pedidos'); localStorage.removeItem('xochi_conductores'); localStorage.removeItem('xochi_recargas'); localStorage.removeItem('xochi_pasajeros'); localStorage.removeItem('xochi_conductores_reg'); localStorage.removeItem('notif_nuevo_conductor'); render();}}
 function render(){
 let pedidos=get('xochi_pedidos'), cons=get('xochi_conductores'), recs=get('xochi_recargas'), regs=get('xochi_conductores_reg');
 document.getElementById('clabe-show').innerText=ADMIN_CLABE; document.getElementById('banco-show').innerText='Banco: '+ADMIN_BANCO+' | '+ADMIN_NOMBRE;
 if(pedidos.length>lastPedidosCount && sessionStorage.getItem('ses_con') && document.getElementById('sonido')?.checked) timbre();
 lastPedidosCount=pedidos.length;
 document.getElementById('saldo-show').innerText='$'+getSaldo()+' MXN';
+
+// NOTIFICACIONES ADMIN - SOLO EN SESION ADMIN
+if(sessionStorage.getItem('ses_admin')){
+  let pendientes=recs.filter(r=>r.estado==='Pendiente');
+  let nuevoConductor=null;
+  try{ nuevoConductor=JSON.parse(localStorage.getItem('notif_nuevo_conductor')||'null'); }catch(e){}
+  let htmlNotif='';
+  if(pendientes.length>0){
+    htmlNotif+=`<div class="notifAdmin">💳 RECARGA PENDIENTE POR AUTORIZAR<br>${pendientes.length} recarga(s) - ${pendientes[0].nombre} - $${pendientes[0].monto}<br>⬇️ Baja y apruébala abajo</div>`;
+  }
+  if(nuevoConductor){
+    htmlNotif+=`<div class="notifAdmin" style="background:#f59e0b;color:#000">🏍️ NUEVO CONDUCTOR REGISTRADO<br>${nuevoConductor.nombre} - ${nuevoConductor.fecha}<br>Revisa su INE abajo ⬇️</div>`;
+  }
+  if(pendientes.length===0 && !nuevoConductor){
+    htmlNotif=`<div class="notifOk">✅ Sin pendientes - Todo en orden</div>`;
+  }
+  document.getElementById('a-notif').innerHTML=htmlNotif;
+  // Sonar solo cuando llega algo NUEVO
+  if(lastRecargasPendientes!==-1){
+    if(pendientes.length>lastRecargasPendientes){
+      notificarAdmin("💳 RECARGA PENDIENTE POR AUTORIZAR", `${pendientes[0].nombre} - $${pendientes[0].monto} - Entra a aprobarla`);
+    }
+    if(regs.length>lastConductoresCount){
+      let ultimo=regs[regs.length-1];
+      notificarAdmin("🏍️ NUEVO CONDUCTOR REGISTRADO", `${ultimo.nombre} se registró. Revisa su INE.`);
+    }
+  }
+  lastRecargasPendientes=pendientes.length;
+  lastConductoresCount=regs.length;
+  // Limpiar aviso de conductor nuevo después de 10 segundos de verlo
+  if(nuevoConductor && !notifYaMostrada){ notifYaMostrada=true; setTimeout(()=>{ localStorage.removeItem('notif_nuevo_conductor'); }, 15000); }
+}
+
 let miPedido=pedidos.find(p=>p.tel===localStorage.getItem('pas_tel') && (p.estado==='Aceptado'||p.estado==='En viaje'));
 if(miPedido && miPedido.conductorNombre){
 let con=cons.find(c=>c.nombre===miPedido.conductorNombre);
