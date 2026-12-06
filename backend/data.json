@@ -1,0 +1,1 @@
+{"drivers":[{"id":1,"nombre":"Ricardo","moto":"Honda NSX","lat":19.2099792,"lng":-98.9951006,"disponible":false}],"rides":[{"id":2,"pasajero":"Zayea","destino":"Prepa 1","driver":{"id":1,"nombre":"Ricardo","moto":"Honda NSX","lat":19.2099792,"lng":-98.9951006,"disponible":false},"estado":"asignado","precio":55,"km":2.5,"fecha":"6/12/2026, 5:19:31 a.m.","comision":8}],"id":3}

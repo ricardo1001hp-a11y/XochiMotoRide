@@ -1,0 +1,38 @@
+services:
+  db:
+    image: postgres:16
+    container_name: xochi_db
+    environment:
+      POSTGRES_USER: xochi
+      POSTGRES_PASSWORD: xochi123
+      POSTGRES_DB: xochimotoride
+    volumes:
+      - xochi_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    restart: always
+  backend:
+    image: node:20
+    container_name: xochi_backend
+    working_dir: /app
+    volumes:
+      - ./backend:/app
+    ports:
+      - "3000:3000"
+    command: sh -c "npm install && npm run dev"
+    depends_on:
+      - db
+    restart: always
+  frontend:
+    image: nginx:alpine
+    container_name: xochi_frontend
+    volumes:
+      - ./frontend:/usr/share/nginx/html
+      - ./frontend/nginx.conf:/etc/nginx/conf.d/default.conf
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+    restart: always
+volumes:
+  xochi_data:

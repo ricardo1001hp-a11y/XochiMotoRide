@@ -1,0 +1,29 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>XochiMotoRide</title><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>body{font-family:sans-serif;background:#111;color:#fff;margin:0;padding:15px}h1{color:#FFD400;margin:5px 0}button{background:#FFD400;border:0;padding:14px;width:100%;font-size:17px;font-weight:bold;border-radius:10px;margin:8px 0}input{width:100%;padding:12px;margin:5px 0;border-radius:8px;border:0;box-sizing:border-box}.card{background:#222;padding:14px;border-radius:12px;margin:10px 0}#map{height:260px;border-radius:12px}.tab{display:flex;gap:8px}.tab button{background:#333;color:#fff}.tab button.act{background:#FFD400;color:#000}small{color:#aaa}</style>
+</head><body>
+<h1>🛵 XochiMotoRide</h1><small id="ubi">Buscando tu ubicación...</small>
+<div class="tab"><button id="t1" class="act" onclick="show('pas')">🚕 Pasajero</button><button id="t2" onclick="show('con')">🏍️ Conductor</button><button id="t3" onclick="show('adm')">👑 Admin</button></div>
+<div id="map"></div>
+<div id="pas" class="card"><h3>Pedir Moto</h3>
+<input id="pNombre" placeholder="Tu nombre">
+<input id="pDestino" placeholder="¿A dónde vas? ej: Embarcadero Nativitas">
+<button onclick="pedirViaje()">📍 PEDIR MOTOTAXI</button><p id="pMsg"></p><div id="lista"></div><button onclick="verLibres()">🔄 Ver motos libres</button></div>
+<div id="con" class="card" style="display:none"><h3>Soy Conductor</h3>
+<input id="dNombre" placeholder="Tu nombre"><input id="dMoto" placeholder="Tu moto">
+<button onclick="serConductor()">🟢 Ponerme Libre con mi GPS</button><p id="dMsg"></p></div>
+<div id="adm" class="card" style="display:none"><h3>Tu Ganancia</h3><div id="adminData">Cargando...</div><button onclick="verAdmin()">🔄 Actualizar Admin</button></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+let API = location.origin + '/api';
+let miLat=19.262, miLng=-99.103, map, markers=[];
+function show(t){ ['pas','con','adm'].forEach(x=>document.getElementById(x).style.display=x===t?'block':'none'); ['t1','t2','t3'].forEach((x,i)=>document.getElementById(x).classList.toggle('act', ['pas','con','adm'][i]===t)); if(t==='adm') verAdmin(); }
+map=L.map('map').setView([19.262,-99.103],14); L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+if(navigator.geolocation){ navigator.geolocation.getCurrentPosition(p=>{ miLat=p.coords.latitude; miLng=p.coords.longitude; map.setView([miLat,miLng],15); L.marker([miLat,miLng]).addTo(map).bindPopup('Tú estás aquí').openPopup(); document.getElementById('ubi').innerText='Tu ubicación: '+miLat.toFixed(4)+', '+miLng.toFixed(4); }); }
+async function serConductor(){ if(navigator.geolocation) navigator.geolocation.getCurrentPosition(async p=>{ miLat=p.coords.latitude; miLng=p.coords.longitude; await enviarDriver(); }); else await enviarDriver(); }
+async function enviarDriver(){ let r=await fetch(API+'/drivers',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nombre:document.getElementById('dNombre').value,moto:document.getElementById('dMoto').value,lat:miLat,lng:miLng})}); let j=await r.json(); document.getElementById('dMsg').innerText='Listo '+j.nombre+' ya estás libre ✅'; verLibres(); }
+async function pedirViaje(){ let r=await fetch(API+'/rides',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pasajero:document.getElementById('pNombre').value,lat:miLat,lng:miLng,destino:document.getElementById('pDestino').value})}); let j=await r.json(); if(j.error) document.getElementById('pMsg').innerText=j.error; else document.getElementById('pMsg').innerText='✅ Te asignaron a '+j.driver.nombre+' en '+j.driver.moto+' | Viaje '+j.km+'km | Precio $'+j.precio+' | Llega en ~'+Math.round(j.driver.lat?3:3)+' min'; verLibres(); }
+async function verLibres(){ let r=await fetch(API+'/drivers'); let j=await r.json(); markers.forEach(m=>map.removeLayer(m)); markers=[]; j.forEach(d=>{ let m=L.marker([d.lat,d.lng]).addTo(map).bindPopup('🛵 '+d.nombre+' - '+d.moto); markers.push(m); }); document.getElementById('lista').innerHTML=j.length?j.map(d=>'<p>🛵 '+d.nombre+' - '+d.moto+'</p>').join(''):'No hay libres ahorita'; }
+async function verAdmin(){ let r=await fetch(API+'/admin'); let j=await r.json(); document.getElementById('adminData').innerHTML='<h2>💰 Tu comisión: $'+j.tuComision+'</h2><p>Viajes totales: '+j.totalViajes+' | Ganancia total: $'+j.gananciaTotal+' | Conductores: '+j.conductores+'</p>'+j.viajes.map(v=>'<p>✅ '+v.pasajero+' → '+v.destino+' con '+v.driver.nombre+' $'+v.precio+' (tu parte $'+v.comision+')</p>').join(''); }
+verLibres();
+</script></body></html>
